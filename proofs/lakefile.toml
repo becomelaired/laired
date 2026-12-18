@@ -1,0 +1,6 @@
+name = "laired-proofs"
+version = "0.1.0"
+defaultTargets = ["Laired"]
+
+[[lean_lib]]
+name = "Laired"

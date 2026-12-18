@@ -1,0 +1,23 @@
+{
+  "name": "@laired/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for Laired — permissionless 1:1 backed on-chain ETFs on Solana",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "^0.31.1",
+    "@solana/spl-token": "^0.4.13",
+    "@solana/web3.js": "^1.98.0",
+    "bn.js": "^5.2.1"
+  },
+  "devDependencies": {
+    "@types/bn.js": "^5.1.6",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.2"
+  }
+}

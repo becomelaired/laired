@@ -1,0 +1,19 @@
+# Rust / Anchor build artifacts
+target/
+.anchor/
+
+# Never commit Solana private keypairs
+**/*-keypair.json
+*.keypair.json
+
+# Lean 4 build cache
+proofs/.lake/
+
+# Node / TypeScript SDK
+node_modules/
+sdk/node_modules/
+sdk/dist/
+
+# OS / Editor
+.DS_Store
+*.swp

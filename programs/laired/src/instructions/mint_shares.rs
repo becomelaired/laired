@@ -139,6 +139,7 @@ pub fn handle_mint_shares<'info>(
 
     emit!(SharesMinted {
         etf: etf_mut.key(),
+        etf_id: etf_mut.etf_id,
         user: ctx.accounts.user.key(),
         total_shares_minted: shares,
         user_shares,

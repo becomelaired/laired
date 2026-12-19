@@ -944,6 +944,10 @@ export const LAIRED_IDL: Idl = {
             "type": "pubkey"
           },
           {
+            "name": "etf_id",
+            "type": "u64"
+          },
+          {
             "name": "index",
             "type": "u8"
           },
@@ -1133,6 +1137,10 @@ export const LAIRED_IDL: Idl = {
             "type": "pubkey"
           },
           {
+            "name": "etf_id",
+            "type": "u64"
+          },
+          {
             "name": "mint_paused",
             "type": "bool"
           },
@@ -1241,6 +1249,10 @@ export const LAIRED_IDL: Idl = {
             "type": "pubkey"
           },
           {
+            "name": "etf_id",
+            "type": "u64"
+          },
+          {
             "name": "user",
             "type": "pubkey"
           },
@@ -1271,6 +1283,10 @@ export const LAIRED_IDL: Idl = {
           {
             "name": "etf",
             "type": "pubkey"
+          },
+          {
+            "name": "etf_id",
+            "type": "u64"
           },
           {
             "name": "user",

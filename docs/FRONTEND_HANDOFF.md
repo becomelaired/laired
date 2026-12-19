@@ -151,6 +151,36 @@ const { atas, missingAtas, instructions } = await ensureAtaInstructions(
 
 ---
 
+### F. Structured Event Parsing & Live WebSocket Subscriptions (Ideal for `api/` Indexers)
+Every Laired instruction emits a structured Anchor `#[event]` (`ProtocolInitialized`, `ProtocolConfigUpdated`, `EtfCreated`, `ComponentAdded`, `EtfFinalized`, `SharesMinted`, `SharesRedeemed`, `EtfMintPauseUpdated`, `GlobalMintPauseUpdated`). All ETF-scoped events carry both `etf` and `etfId`.
+
+```ts
+import {
+  parseTransactionEvents,
+  parseLogsEvents,
+  subscribeEvents,
+} from "@laired/sdk";
+
+// 1. Decode all typed events from a confirmed transaction signature
+const events = await parseTransactionEvents(connection, signature);
+for (const ev of events) {
+  if (ev.name === "SharesMinted") {
+    console.log(ev.data.etfId, ev.data.user.toBase58(), ev.data.userShares, ev.data.feeShares);
+  }
+}
+
+// 2. Stream live on-chain ETF activity over WebSocket (with optional event filter)
+const sub = subscribeEvents(
+  connection,
+  (ev, ctx) => {
+    console.log(`[slot ${ctx.slot}] ${ev.name}`, ev.data, ctx.signature);
+  },
+  { filter: ["EtfCreated", "EtfFinalized", "SharesMinted", "SharesRedeemed"] }
+);
+
+// Later: await sub.unsubscribe();
+```
+
 ## 4. Integration Checklist for `web/` and `api/`
 
 ### `api/` Backend Checklist

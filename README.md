@@ -2,17 +2,17 @@
 
 > **become laired.** — Permissionless, 1:1 backed on-chain ETFs on Solana.
 
-Laired is an immutable on-chain ETF protocol on Solana with machine-checked Lean 4 formal proofs guaranteeing 1:1 custody backing, multi-holder bank-run solvency, overflow-free checked math, zero dilution, and unconditional anytime redeemability.
+Laired is an immutable on-chain ETF protocol on Solana with machine-checked Lean 4 formal proofs guaranteeing 1:1 custody backing, multi-holder bank-run solvency, overflow-free checked math, fee-accounting conservation, zero dilution, and unconditional anytime redeemability.
 
 ## Repository Layout
 
 | Directory | Description |
 | --- | --- |
-| `programs/laired/` | Solana Anchor program (Rust) implementing permissionless on-chain ETF creation, immutable baskets, 1:1 minting, and unconditional anytime redemption. |
-| `proofs/` | Machine-checked Lean 4 formal verification suite (`leanprover/lean4:v4.36.0`, **47 theorems**, zero `sorry`, zero custom `axiom`). |
-| `sdk/` | TypeScript SDK (`@laired/sdk`) with PDA derivation, exact BigInt quote helpers, IDL, and Anchor instruction builders for `becomelaired.com`. |
-| `tests/` | End-to-end SBF integration tests executed against the compiled `target/deploy/laired.so` binary on `solana-test-validator`. |
-| `scripts/` | `run-sbf-tests.sh` (ephemeral validator test harness) and `deploy-devnet.sh` (Solana Devnet deploy script). |
+| `programs/laired/` | Solana Anchor program (Rust) implementing permissionless on-chain ETF creation, immutable baskets, 1:1 minting, unconditional anytime redemption, and structured `#[event]` emissions across all 9 instructions. |
+| `proofs/` | Machine-checked Lean 4 formal verification suite (`leanprover/lean4:v4.36.0`, **90 theorems**, zero `sorry`, zero `admit`, zero custom `axiom`). |
+| `sdk/` | TypeScript SDK (`@laired/sdk`) with PDA derivation, exact BigInt quote helpers, auto-ATA transaction builders, IDL, and typed event parsing/subscription helpers for `becomelaired.com`. |
+| `tests/` | Real SBF integration test suites (**13 tests** across E2E, security/stress, and event decoding) executed against the compiled `target/deploy/laired.so` binary on `solana-test-validator`. |
+| `scripts/` | `verify-all.sh` (one-command full verification), `run-sbf-tests.sh` (ephemeral validator test harness), and `deploy-devnet.sh` (Solana Devnet deploy script). |
 
 ## Core Protocol Guarantees
 
@@ -28,25 +28,35 @@ Laired is an immutable on-chain ETF protocol on Solana with machine-checked Lean
 
 ## Machine-Checked Lean 4 Formal Verification (`proofs/`)
 
-All **47 theorems** compile cleanly with `lake build` under `leanprover/lean4:v4.36.0` with **0 errors, 0 warnings, 0 `sorry`, and 0 custom `axiom`**:
+All **90 theorems** compile cleanly with `lake build` under `leanprover/lean4:v4.36.0` with **0 errors, 0 warnings, 0 `sorry`, 0 `admit`, and 0 custom `axiom`**:
 
-- **Core Solvency & Trace Induction (`Invariants.lean`, `Theorems.lean`)**: `init_solvent`, `init_exact_backing`, `mint_preserves_solvency`, `mint_preserves_exact_backing`, `redeem_preserves_solvency`, `redeem_preserves_exact_backing`, `pause_preserves_solvency`, `unconditional_redeemability`, `zero_dilution`, `conservation_of_underlying_mint`, `conservation_of_underlying_redeem`, `full_unwind_clears_supply`, `full_unwind_zero_trapped_funds`, `mint_fee_split_conserved`, `mint_fee_user_positive`, `trace_solvency`.
-- **Multi-Holder Isolation & Bank-Run Solvency (`MultiHolder.lean`)**: `balance_le_totalSupply`, `holder_claim_covered`, `holderMint_preserves_valid`, `holderRedeem_preserves_valid`, `holder_isolation_mint`, `holder_isolation_redeem`, `bank_run_arbitrary_order_solvent`, `bank_run_full_unwind` (proves any arbitrary ordering of full redemptions across all holders clears supply to 0 with zero shortfall, even when `mintPaused = true`).
-- **Machine-Integer Bounds (`Bounds.lean`)**: `u64_mul_fits_u128`, `checkedComponentAmount_exact`, `checkedComponentAmount_no_undercollateralization`, `checkedMintSplit_no_u128_overflow`, `checkedMintSplit_exact_conservation` (proves zero silent truncation, zero `u128` overflow, and zero under-collateralization in `math.rs`).
+- **Core Solvency & Trace Induction (`Invariants.lean`, `Theorems.lean`)**: `init_solvent`, `init_exact_backing`, `mint_preserves_solvency`, `redeem_preserves_solvency`, `unconditional_redeemability`, `zero_dilution`, `conservation_of_underlying_mint`, `conservation_of_underlying_redeem`, `full_unwind_clears_supply`, `full_unwind_zero_trapped_funds`, `trace_solvency`.
+- **Multi-Holder Isolation & Bank-Run Solvency (`MultiHolder.lean`)**: `balance_le_totalSupply`, `holder_claim_covered`, `holder_isolation_mint`, `holder_isolation_redeem`, `bank_run_arbitrary_order_solvent`, `bank_run_full_unwind`.
+- **Machine-Integer Bounds (`Bounds.lean`)**: `u64_mul_fits_u128`, `checkedComponentAmount_exact`, `checkedComponentAmount_no_undercollateralization`, `checkedMintSplit_no_u128_overflow`, `checkedMintSplit_exact_conservation`.
+- **Arbitrary Trace & Zero-Arbitrage Invariants (`TraceInvariants.lean`)**: zero-arbitrage across mint/redeem cycles and exact 1:1 vault backing across arbitrary sequences of multi-holder, multi-asset operations.
+- **Treasury & Fee Accounting (`FeeAccounting.lean`)**: exact fee-share conservation (`user_shares + fee_shares = total_shares`), fee monotonicity in `fee_bps` and `shares`, strict `100 bps` upper bound & dust threshold, zero dilution under treasury fee-share accumulation, treasury 1:1 redeemability (even when paused), and full two-party unwind in any order.
 
-## Build, Test & Deploy
+## One-Command Reproducible Verification
+
+Any developer or auditor can verify the entire repository (Rust unit tests, SBF binary SHA-256, `@laired/sdk` typecheck/build, all 13 real SBF validator tests, and all 90 Lean 4 proofs with zero `sorry`/`admit`/`axiom` audit) in a single command:
+
+```bash
+./scripts/verify-all.sh
+```
+
+## Individual Build, Test & Deploy Commands
 
 ```bash
 # 1. Rust unit tests (10 tests)
 cargo test
 
-# 2. Machine-checked Lean 4 proofs (47 theorems)
+# 2. Machine-checked Lean 4 proofs (90 theorems)
 cd proofs && lake build
 
 # 3. TypeScript SDK
-cd sdk && npm install && npm run build
+cd sdk && npm install && npm run typecheck && npm run build
 
-# 4. Real SBF end-to-end integration tests (5 suites against target/deploy/laired.so)
+# 4. Real SBF integration tests (13 tests across 3 suites against target/deploy/laired.so)
 ./scripts/run-sbf-tests.sh
 
 # 5. Deploy to Solana Devnet (requires funded .keys/devnet-deployer.json)

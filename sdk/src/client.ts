@@ -1,6 +1,7 @@
 import { AnchorProvider, BorshAccountsCoder, Program, utils } from "@coral-xyz/anchor";
 import {
   AccountMeta,
+  Commitment,
   Connection,
   PublicKey,
   SystemProgram,
@@ -18,6 +19,15 @@ import {
 import BN from "bn.js";
 
 import { LAIRED_IDL, LAIRED_PROGRAM_ID } from "./idl";
+import {
+  LairedEvent,
+  LairedEventContext,
+  LairedEventName,
+  LairedEventSubscription,
+  parseLogsEvents,
+  parseTransactionEvents,
+  subscribeEvents,
+} from "./events";
 import {
   deriveEtfMintPda,
   deriveEtfPda,
@@ -827,5 +837,33 @@ export class LairedClient {
     }
 
     return { etf, etfMint, vaults, transactions };
+  }
+
+  /** Parses structured Laired events from a raw Solana log array. */
+  parseLogsEvents(logs: readonly string[]): LairedEvent[] {
+    return parseLogsEvents(logs, this.programId);
+  }
+
+  /** Fetches a confirmed transaction and decodes all Laired events from its logs. */
+  async parseTransactionEvents(
+    signature: string,
+    commitment?: "confirmed" | "finalized"
+  ): Promise<LairedEvent[]> {
+    return parseTransactionEvents(this.connection, signature, {
+      commitment,
+      programId: this.programId,
+    });
+  }
+
+  /** Subscribes to live Laired program events over WebSocket. */
+  subscribeEvents(
+    callback: (event: LairedEvent, context: LairedEventContext) => void,
+    opts?: { commitment?: Commitment; filter?: readonly LairedEventName[] }
+  ): LairedEventSubscription {
+    return subscribeEvents(this.connection, callback, {
+      commitment: opts?.commitment,
+      filter: opts?.filter,
+      programId: this.programId,
+    });
   }
 }

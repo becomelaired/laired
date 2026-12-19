@@ -35,6 +35,7 @@ pub fn handle_set_etf_mint_paused(ctx: Context<SetEtfMintPaused>, paused: bool) 
 
     emit!(EtfMintPauseUpdated {
         etf: etf.key(),
+        etf_id: etf.etf_id,
         mint_paused: paused,
         updated_by: caller,
     });

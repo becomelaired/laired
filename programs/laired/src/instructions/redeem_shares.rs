@@ -111,6 +111,7 @@ pub fn handle_redeem_shares<'info>(
 
     emit!(SharesRedeemed {
         etf: etf_mut.key(),
+        etf_id: etf_mut.etf_id,
         user: ctx.accounts.user.key(),
         shares_burned: shares,
         new_total_shares: etf_mut.total_shares,

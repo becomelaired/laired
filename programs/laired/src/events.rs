@@ -28,6 +28,7 @@ pub struct EtfCreated {
 #[event]
 pub struct ComponentAdded {
     pub etf: Pubkey,
+    pub etf_id: u64,
     pub index: u8,
     pub mint: Pubkey,
     pub vault: Pubkey,
@@ -45,6 +46,7 @@ pub struct EtfFinalized {
 #[event]
 pub struct SharesMinted {
     pub etf: Pubkey,
+    pub etf_id: u64,
     pub user: Pubkey,
     pub total_shares_minted: u64,
     pub user_shares: u64,
@@ -55,6 +57,7 @@ pub struct SharesMinted {
 #[event]
 pub struct SharesRedeemed {
     pub etf: Pubkey,
+    pub etf_id: u64,
     pub user: Pubkey,
     pub shares_burned: u64,
     pub new_total_shares: u64,
@@ -63,6 +66,7 @@ pub struct SharesRedeemed {
 #[event]
 pub struct EtfMintPauseUpdated {
     pub etf: Pubkey,
+    pub etf_id: u64,
     pub mint_paused: bool,
     pub updated_by: Pubkey,
 }

@@ -26,7 +26,7 @@ jobs:
         working-directory: proofs
         run: |
           lake build
-          if grep -rnE "\bsorry\b|\baxiom\b" Laired.lean Laired/; then
+          if grep -rnE "\bsorry\b|\badmit\b|\baxiom\b" Laired.lean Laired/; then
             echo "Found forbidden sorry or axiom!"
             exit 1
           fi

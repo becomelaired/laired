@@ -164,6 +164,7 @@ pub fn handle_add_component(
 
     emit!(ComponentAdded {
         etf: etf.key(),
+        etf_id: etf.etf_id,
         index: idx as u8,
         mint: mint_key,
         vault: vault_key,

@@ -3,6 +3,7 @@ pub mod events;
 pub mod instructions;
 pub mod math;
 pub mod state;
+pub mod token2022;
 
 #[cfg(test)]
 mod fuzz;
@@ -14,6 +15,7 @@ pub use events::*;
 pub use instructions::*;
 pub use math::*;
 pub use state::*;
+pub use token2022::*;
 
 declare_id!("2Njr9R9SPE3EJrVMUD8RDy23Gm3P6LBFyoCxUWRmwRSg");
 

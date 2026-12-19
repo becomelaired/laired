@@ -1,12 +1,15 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Mint, MintTo, Token, TokenAccount, Transfer};
+use anchor_spl::token::{self, Mint, MintTo, Token, TokenAccount};
+use anchor_spl::token_2022::Token2022;
 
 use crate::errors::LairedError;
 use crate::events::SharesMinted;
 use crate::math::{compute_component_amount, compute_mint_split};
 use crate::state::{EtfBasket, ProtocolConfig, ETF_MINT_SEED, ETF_SEED, PROTOCOL_SEED};
+use crate::token2022::transfer_component_tokens;
 
 /// Mints `shares` ETF tokens backed 1:1 by exact underlying component deposits.
+/// Supports mixed classic SPL Token and safe Token-2022 components.
 ///
 /// `remaining_accounts` must contain `2 * etf.component_count` accounts ordered as pairs:
 ///   [user_component_ata_0, vault_0, user_component_ata_1, vault_1, ...]
@@ -52,6 +55,7 @@ pub struct MintShares<'info> {
     pub treasury_etf_account: Account<'info, TokenAccount>,
 
     pub token_program: Program<'info, Token>,
+    pub token_2022_program: Program<'info, Token2022>,
 }
 
 pub fn handle_mint_shares<'info>(
@@ -81,17 +85,23 @@ pub fn handle_mint_shares<'info>(
         let vault = &ctx.remaining_accounts[i * 2 + 1];
 
         require_keys_eq!(vault.key(), component.vault, LairedError::InvalidVaultAccount);
-        require!(user_ata.is_writable && vault.is_writable, LairedError::AccountNotWritable);
+        require!(
+            user_ata.is_writable && vault.is_writable,
+            LairedError::AccountNotWritable
+        );
 
         let amount = compute_component_amount(shares, component.units_per_share)?;
 
-        let cpi_accounts = Transfer {
-            from: user_ata.to_account_info(),
-            to: vault.to_account_info(),
-            authority: ctx.accounts.user.to_account_info(),
-        };
-        let cpi_ctx = CpiContext::new(ctx.accounts.token_program.key(), cpi_accounts);
-        token::transfer(cpi_ctx, amount)?;
+        transfer_component_tokens(
+            vault.owner,
+            user_ata.to_account_info(),
+            vault.to_account_info(),
+            ctx.accounts.user.to_account_info(),
+            &ctx.accounts.token_program,
+            &ctx.accounts.token_2022_program,
+            &[],
+            amount,
+        )?;
     }
 
     // 2. Mint shares (user_shares + fee_shares == shares), preserving strict 1:1 backing.

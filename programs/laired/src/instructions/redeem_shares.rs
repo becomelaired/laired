@@ -1,12 +1,15 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Burn, Mint, Token, TokenAccount, Transfer};
+use anchor_spl::token::{self, Burn, Mint, Token, TokenAccount};
+use anchor_spl::token_2022::Token2022;
 
 use crate::errors::LairedError;
 use crate::events::SharesRedeemed;
 use crate::math::compute_component_amount;
 use crate::state::{EtfBasket, ETF_MINT_SEED, ETF_SEED};
+use crate::token2022::transfer_component_tokens;
 
 /// Burns `shares` ETF tokens and releases exact 1:1 underlying components from custody vaults.
+/// Supports mixed classic SPL Token and safe Token-2022 components.
 ///
 /// UNCONDITIONAL REDEEMABILITY: This instruction NEVER checks `mint_paused` or
 /// `global_mint_paused`. Any share holder can always redeem at any time.
@@ -41,6 +44,7 @@ pub struct RedeemShares<'info> {
     pub user_etf_account: Account<'info, TokenAccount>,
 
     pub token_program: Program<'info, Token>,
+    pub token_2022_program: Program<'info, Token2022>,
 }
 
 pub fn handle_redeem_shares<'info>(
@@ -83,21 +87,21 @@ pub fn handle_redeem_shares<'info>(
         let vault = &ctx.remaining_accounts[i * 2 + 1];
 
         require_keys_eq!(vault.key(), component.vault, LairedError::InvalidVaultAccount);
-        require!(user_ata.is_writable && vault.is_writable, LairedError::AccountNotWritable);
+        require!(
+            user_ata.is_writable && vault.is_writable,
+            LairedError::AccountNotWritable
+        );
 
         let amount = compute_component_amount(shares, component.units_per_share)?;
 
-        let transfer_accounts = Transfer {
-            from: vault.to_account_info(),
-            to: user_ata.to_account_info(),
-            authority: ctx.accounts.etf.to_account_info(),
-        };
-        token::transfer(
-            CpiContext::new_with_signer(
-                ctx.accounts.token_program.key(),
-                transfer_accounts,
-                signer_seeds,
-            ),
+        transfer_component_tokens(
+            vault.owner,
+            vault.to_account_info(),
+            user_ata.to_account_info(),
+            ctx.accounts.etf.to_account_info(),
+            &ctx.accounts.token_program,
+            &ctx.accounts.token_2022_program,
+            signer_seeds,
             amount,
         )?;
     }

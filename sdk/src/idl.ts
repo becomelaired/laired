@@ -84,8 +84,7 @@ export const LAIRED_IDL: Idl = {
           }
         },
         {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          "name": "token_program"
         },
         {
           "name": "system_program",
@@ -416,6 +415,10 @@ export const LAIRED_IDL: Idl = {
         {
           "name": "token_program",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "token_2022_program",
+          "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
         }
       ],
       "args": [
@@ -496,6 +499,10 @@ export const LAIRED_IDL: Idl = {
         {
           "name": "token_program",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "token_2022_program",
+          "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
         }
       ],
       "args": [
@@ -931,6 +938,21 @@ export const LAIRED_IDL: Idl = {
       "code": 6019,
       "name": "BackingInvariantViolated",
       "msg": "Custody vault balance violates 1:1 backing invariant"
+    },
+    {
+      "code": 6020,
+      "name": "UnsupportedTokenExtension",
+      "msg": "Token-2022 mint carries an extension that violates 1:1 custody safety"
+    },
+    {
+      "code": 6021,
+      "name": "InvalidTokenProgram",
+      "msg": "Account is not owned by a supported SPL token program"
+    },
+    {
+      "code": 6022,
+      "name": "InvalidComponentMintAccount",
+      "msg": "Component mint account in remaining accounts does not match ETF component mint"
     }
   ],
   "types": [

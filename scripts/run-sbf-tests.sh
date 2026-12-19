@@ -71,3 +71,4 @@ run_suite() {
 run_suite "${ROOT_DIR}/tests/laired.e2e.test.mjs"
 run_suite "${ROOT_DIR}/tests/laired.security.test.mjs"
 run_suite "${ROOT_DIR}/tests/laired.events.test.mjs"
+run_suite "${ROOT_DIR}/tests/laired.token2022.test.mjs"

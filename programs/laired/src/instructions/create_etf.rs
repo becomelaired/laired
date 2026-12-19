@@ -1,5 +1,6 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{Mint, Token, TokenAccount};
+use anchor_spl::token::{Mint as SplMint, Token};
+use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 use crate::errors::LairedError;
 use crate::events::{ComponentAdded, EtfCreated, EtfFinalized};
@@ -7,6 +8,7 @@ use crate::state::{
     EtfBasket, EtfComponent, ProtocolConfig, ETF_MINT_SEED, ETF_SEED, ETF_SHARE_DECIMALS,
     MAX_COMPONENTS, MAX_NAME_LEN, MAX_SYMBOL_LEN, PROTOCOL_SEED, VAULT_SEED,
 };
+use crate::token2022::validate_component_mint;
 
 #[derive(Accounts)]
 #[instruction(etf_id: u64)]
@@ -38,7 +40,7 @@ pub struct CreateEtf<'info> {
         seeds = [ETF_MINT_SEED, etf.key().as_ref()],
         bump,
     )]
-    pub etf_mint: Account<'info, Mint>,
+    pub etf_mint: Account<'info, SplMint>,
 
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
@@ -112,19 +114,23 @@ pub struct AddComponent<'info> {
     )]
     pub etf: Box<Account<'info, EtfBasket>>,
 
-    pub component_mint: Account<'info, Mint>,
+    #[account(
+        mint::token_program = token_program,
+    )]
+    pub component_mint: InterfaceAccount<'info, Mint>,
 
     #[account(
         init,
         payer = creator,
         token::mint = component_mint,
         token::authority = etf,
+        token::token_program = token_program,
         seeds = [VAULT_SEED, etf.key().as_ref(), component_mint.key().as_ref()],
         bump,
     )]
-    pub vault: Account<'info, TokenAccount>,
+    pub vault: InterfaceAccount<'info, TokenAccount>,
 
-    pub token_program: Program<'info, Token>,
+    pub token_program: Interface<'info, TokenInterface>,
     pub system_program: Program<'info, System>,
     pub rent: Sysvar<'info, Rent>,
 }
@@ -146,6 +152,9 @@ pub fn handle_add_component(
         !etf.has_component_mint(&mint_key),
         LairedError::DuplicateComponentMint
     );
+
+    // Enforce strict 1:1 custody safety on Token-2022 mint extensions.
+    validate_component_mint(&ctx.accounts.component_mint.to_account_info())?;
 
     let vault_key = ctx.accounts.vault.key();
     let decimals = ctx.accounts.component_mint.decimals;

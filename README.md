@@ -2,7 +2,7 @@
 
 **Permissionless, 1:1 backed on-chain ETFs on Solana.**
 
-Laired lets anyone create an on-chain ETF backed by 1 to 8 SPL tokens with fixed basket weights. Users mint shares by depositing the exact underlying basket, and any holder can burn shares at any time to withdraw the exact underlying, even while minting is paused.
+Laired lets anyone create an on-chain ETF backed by 1 to 8 classic SPL Token or safe Token-2022 tokens with fixed basket weights. Users mint shares by depositing the exact underlying basket, and any holder can burn shares at any time to withdraw the exact underlying, even while minting is paused.
 
 The protocol math is machine-checked in Lean 4, exercised by seeded randomized Rust fuzz tests, and tested end-to-end against the compiled SBF binary.
 

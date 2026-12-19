@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { Connection, PublicKey } from "@solana/web3.js";
+import { TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
 import { LairedClient, EtfSolvencyReport, ProtocolConfigAccount } from "./client";
 import { ETF_SHARE_DECIMALS, deriveProtocolConfigPda } from "./pda";
 import { rawToUiAmount, verifyBasketBacking } from "./math";
@@ -17,6 +18,8 @@ interface CliOptions {
 interface JsonVaultAudit {
   mint: string;
   vault: string;
+  tokenProgram: string;
+  tokenStandard: "SPL" | "Token-2022";
   decimals: number;
   unitsPerShareRaw: string;
   balanceRaw: string;
@@ -180,7 +183,7 @@ function renderTerminalReport(report: JsonProofOfReserveReport): void {
       for (let i = 0; i < etf.vaults.length; i++) {
         const v = etf.vaults[i];
         const vStatus = v.isExact ? "EXACT 1:1" : v.isSolvent ? "SURPLUS" : "SHORTFALL";
-        console.log(`     [${i + 1}] Mint  : ${v.mint} (decimals=${v.decimals}, units/share=${v.unitsPerShareRaw})`);
+        console.log(`     [${i + 1}] Mint  : ${v.mint} [${v.tokenStandard}] (decimals=${v.decimals}, units/share=${v.unitsPerShareRaw})`);
         console.log(`         Vault : ${v.vault}`);
         console.log(`         Bal   : ${v.balanceUi} (${v.balanceRaw} raw) / Required: ${v.requiredBalanceUi} (${v.requiredBalanceRaw} raw) -> ${vStatus} (${(v.backingRatioBps / 100).toFixed(2)}%)`);
       }
@@ -231,6 +234,10 @@ export async function runProofOfReserveAudit(opts: CliOptions): Promise<{
       ? solvencyReport.vaults.map((v, idx) => ({
           mint: v.mint.toBase58(),
           vault: v.vault.toBase58(),
+          tokenProgram: v.tokenProgram.toBase58(),
+          tokenStandard: v.tokenProgram.equals(TOKEN_2022_PROGRAM_ID)
+            ? ("Token-2022" as const)
+            : ("SPL" as const),
           decimals: v.decimals,
           unitsPerShareRaw: etf.components[idx].unitsPerShare.toString(),
           balanceRaw: v.balance.toString(),

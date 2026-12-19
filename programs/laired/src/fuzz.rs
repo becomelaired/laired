@@ -398,3 +398,60 @@ fn fuzz_checked_arithmetic_overflow_boundaries() {
     assert!(compute_component_amount(1, 0).is_err());
     println!("fuzz_checked_arithmetic_overflow_boundaries: {checks} randomized boundary checks");
 }
+
+#[test]
+fn fuzz_token2022_extension_validator() {
+    use anchor_spl::token_2022::spl_token_2022::extension::ExtensionType;
+    use crate::token2022::validate_extension_list;
+
+    let benign = [
+        ExtensionType::MetadataPointer,
+        ExtensionType::TokenMetadata,
+        ExtensionType::GroupPointer,
+        ExtensionType::TokenGroup,
+        ExtensionType::GroupMemberPointer,
+        ExtensionType::TokenGroupMember,
+        ExtensionType::ScaledUiAmount,
+        ExtensionType::InterestBearingConfig,
+        ExtensionType::MintCloseAuthority,
+        ExtensionType::DefaultAccountState,
+    ];
+    let dangerous = [
+        ExtensionType::TransferFeeConfig,
+        ExtensionType::PermanentDelegate,
+        ExtensionType::NonTransferable,
+        ExtensionType::TransferHook,
+        ExtensionType::ConfidentialTransferMint,
+        ExtensionType::ConfidentialTransferFeeConfig,
+        ExtensionType::ConfidentialMintBurn,
+        ExtensionType::Pausable,
+    ];
+
+    let mut rng = Rng::new(0x7022_2022_0000_0001);
+    let mut checked = 0u64;
+
+    for _ in 0..5_000 {
+        let mut exts = Vec::new();
+        for &b in &benign {
+            if rng.chance(30) {
+                exts.push(b);
+            }
+        }
+        let has_dangerous = rng.chance(50);
+        if has_dangerous {
+            let d = dangerous[rng.range(0, (dangerous.len() - 1) as u64) as usize];
+            exts.push(d);
+        }
+        let has_das = exts.contains(&ExtensionType::DefaultAccountState);
+        let default_frozen = has_das && rng.chance(40);
+
+        let res = validate_extension_list(&exts, default_frozen);
+        if has_dangerous || default_frozen {
+            assert!(res.is_err(), "expected rejection for exts={exts:?} frozen={default_frozen}");
+        } else {
+            assert!(res.is_ok(), "expected acceptance for benign exts={exts:?}");
+        }
+        checked += 1;
+    }
+    println!("fuzz_token2022_extension_validator: {checked} randomized extension combinations");
+}

@@ -13,6 +13,7 @@ import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
+  TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
   unpackAccount,
 } from "@solana/spl-token";
@@ -73,6 +74,7 @@ export interface EtfBasketAccount {
 export interface VaultBalanceStatus {
   mint: PublicKey;
   vault: PublicKey;
+  tokenProgram: PublicKey;
   balance: bigint;
   requiredBalance: bigint;
   decimals: number;
@@ -91,6 +93,7 @@ export interface AtaRequest {
   mint: PublicKey;
   owner: PublicKey;
   allowOwnerOffCurve?: boolean;
+  tokenProgram?: PublicKey;
 }
 
 export interface EnsureAtaResult {
@@ -114,6 +117,7 @@ export interface BuiltRedeemTransaction {
 export interface CreateEtfComponentInput {
   componentMint: PublicKey;
   unitsPerShare: U64Like;
+  tokenProgram?: PublicKey;
 }
 
 export interface BuiltCreateEtfTransactions {
@@ -270,13 +274,17 @@ export async function fetchVaultBalances(
     if (!info) {
       throw new Error(`Missing custody vault account ${c.vault.toBase58()}`);
     }
-    const unpacked = unpackAccount(c.vault, info, TOKEN_PROGRAM_ID);
+    const tokenProgram = info.owner.equals(TOKEN_2022_PROGRAM_ID)
+      ? TOKEN_2022_PROGRAM_ID
+      : TOKEN_PROGRAM_ID;
+    const unpacked = unpackAccount(c.vault, info, tokenProgram);
     const balance = unpacked.amount;
     balances.push(balance);
     const requiredBalance = etf.totalShares * c.unitsPerShare;
     return {
       mint: c.mint,
       vault: c.vault,
+      tokenProgram,
       balance,
       requiredBalance,
       decimals: c.decimals,
@@ -313,7 +321,7 @@ export async function ensureAtaInstructions(
       req.mint,
       req.owner,
       Boolean(req.allowOwnerOffCurve),
-      TOKEN_PROGRAM_ID,
+      req.tokenProgram ?? TOKEN_PROGRAM_ID,
       ASSOCIATED_TOKEN_PROGRAM_ID
     )
   );
@@ -337,7 +345,7 @@ export async function ensureAtaInstructions(
         ata,
         requests[i].owner,
         requests[i].mint,
-        TOKEN_PROGRAM_ID,
+        requests[i].tokenProgram ?? TOKEN_PROGRAM_ID,
         ASSOCIATED_TOKEN_PROGRAM_ID
       )
     );
@@ -401,20 +409,47 @@ export class LairedClient {
   }
 
   /**
+   * Resolves each component's SPL token program (classic SPL Token or Token-2022)
+   * from its custody vault account owner in a single batched RPC call.
+   */
+  async resolveComponentTokenPrograms(
+    components: ComponentSpec[]
+  ): Promise<PublicKey[]> {
+    if (components.length === 0) return [];
+    const infos = await this.connection.getMultipleAccountsInfo(
+      components.map((c) => c.vault)
+    );
+    return infos.map((info, idx) => {
+      if (!info) {
+        throw new Error(
+          `Missing custody vault account ${components[idx].vault.toBase58()}`
+        );
+      }
+      if (info.owner.equals(TOKEN_2022_PROGRAM_ID)) return TOKEN_2022_PROGRAM_ID;
+      if (info.owner.equals(TOKEN_PROGRAM_ID)) return TOKEN_PROGRAM_ID;
+      throw new Error(
+        `Unsupported vault token program ${info.owner.toBase58()} for vault ${components[idx].vault.toBase58()}`
+      );
+    });
+  }
+
+  /**
    * Builds the ordered remainingAccounts array for mint_shares and redeem_shares:
    *   [user_component_ata_0, vault_0, user_component_ata_1, vault_1, ...]
    */
   buildComponentRemainingAccounts(
     user: PublicKey,
     components: ComponentSpec[],
-    userComponentAccounts?: PublicKey[]
+    userComponentAccounts?: PublicKey[],
+    componentTokenPrograms?: PublicKey[]
   ): AccountMeta[] {
     const metas: AccountMeta[] = [];
     for (let i = 0; i < components.length; i++) {
       const comp = components[i];
+      const tokenProg = componentTokenPrograms?.[i] ?? TOKEN_PROGRAM_ID;
       const userAta =
         userComponentAccounts?.[i] ??
-        getAssociatedTokenAddressSync(comp.mint, user, false, TOKEN_PROGRAM_ID);
+        getAssociatedTokenAddressSync(comp.mint, user, false, tokenProg);
       metas.push(
         { pubkey: userAta, isWritable: true, isSigner: false },
         { pubkey: comp.vault, isWritable: true, isSigner: false }
@@ -488,9 +523,17 @@ export class LairedClient {
     etfId: U64Like;
     componentMint: PublicKey;
     unitsPerShare: U64Like;
+    tokenProgram?: PublicKey;
   }): Promise<TransactionInstruction> {
     const [etf] = deriveEtfPda(params.etfId, this.programId);
     const [vault] = deriveVaultPda(etf, params.componentMint, this.programId);
+    let tokenProgram = params.tokenProgram;
+    if (!tokenProgram) {
+      const mintInfo = await this.connection.getAccountInfo(params.componentMint);
+      tokenProgram = mintInfo?.owner.equals(TOKEN_2022_PROGRAM_ID)
+        ? TOKEN_2022_PROGRAM_ID
+        : TOKEN_PROGRAM_ID;
+    }
     return this.program.methods
       .addComponent(toBN(params.unitsPerShare))
       .accountsPartial({
@@ -498,7 +541,7 @@ export class LairedClient {
         etf,
         componentMint: params.componentMint,
         vault,
-        tokenProgram: TOKEN_PROGRAM_ID,
+        tokenProgram,
         systemProgram: SystemProgram.programId,
         rent: SYSVAR_RENT_PUBKEY,
       })
@@ -527,6 +570,7 @@ export class LairedClient {
     userEtfAccount?: PublicKey;
     treasuryEtfAccount?: PublicKey;
     userComponentAccounts?: PublicKey[];
+    componentTokenPrograms?: PublicKey[];
   }): Promise<TransactionInstruction> {
     const [protocolConfig] = deriveProtocolConfigPda(this.programId);
     const userEtfAccount =
@@ -546,10 +590,17 @@ export class LairedClient {
         TOKEN_PROGRAM_ID
       );
 
+    const componentTokenPrograms =
+      params.componentTokenPrograms ??
+      (params.userComponentAccounts
+        ? undefined
+        : await this.resolveComponentTokenPrograms(params.etf.components));
+
     const remainingAccounts = this.buildComponentRemainingAccounts(
       params.user,
       params.etf.components,
-      params.userComponentAccounts
+      params.userComponentAccounts,
+      componentTokenPrograms
     );
 
     return this.program.methods
@@ -562,6 +613,7 @@ export class LairedClient {
         userEtfAccount,
         treasuryEtfAccount,
         tokenProgram: TOKEN_PROGRAM_ID,
+        token2022Program: TOKEN_2022_PROGRAM_ID,
       })
       .remainingAccounts(remainingAccounts)
       .instruction();
@@ -573,6 +625,7 @@ export class LairedClient {
     shares: U64Like;
     userEtfAccount?: PublicKey;
     userComponentAccounts?: PublicKey[];
+    componentTokenPrograms?: PublicKey[];
   }): Promise<TransactionInstruction> {
     const userEtfAccount =
       params.userEtfAccount ??
@@ -583,10 +636,17 @@ export class LairedClient {
         TOKEN_PROGRAM_ID
       );
 
+    const componentTokenPrograms =
+      params.componentTokenPrograms ??
+      (params.userComponentAccounts
+        ? undefined
+        : await this.resolveComponentTokenPrograms(params.etf.components));
+
     const remainingAccounts = this.buildComponentRemainingAccounts(
       params.user,
       params.etf.components,
-      params.userComponentAccounts
+      params.userComponentAccounts,
+      componentTokenPrograms
     );
 
     return this.program.methods
@@ -597,6 +657,7 @@ export class LairedClient {
         etfMint: params.etf.etfMint,
         userEtfAccount,
         tokenProgram: TOKEN_PROGRAM_ID,
+        token2022Program: TOKEN_2022_PROGRAM_ID,
       })
       .remainingAccounts(remainingAccounts)
       .instruction();
@@ -725,11 +786,16 @@ export class LairedClient {
     const tx = new Transaction();
     let createdAtas: PublicKey[] = [];
 
+    const componentTokenPrograms = !params.userComponentAccounts
+      ? await this.resolveComponentTokenPrograms(params.etf.components)
+      : undefined;
+
     if (checkAtas && !params.userComponentAccounts) {
-      const ataReqs: AtaRequest[] = params.etf.components.map((c) => ({
+      const ataReqs: AtaRequest[] = params.etf.components.map((c, idx) => ({
         mint: c.mint,
         owner: params.user,
         allowOwnerOffCurve: false,
+        tokenProgram: componentTokenPrograms?.[idx] ?? TOKEN_PROGRAM_ID,
       }));
       const ensured = await ensureAtaInstructions(
         this.connection,
@@ -746,6 +812,7 @@ export class LairedClient {
       shares: sharesBig,
       userEtfAccount: params.userEtfAccount,
       userComponentAccounts: params.userComponentAccounts,
+      componentTokenPrograms,
     });
     tx.add(redeemIx);
     tx.feePayer = payer;
@@ -794,6 +861,7 @@ export class LairedClient {
           etfId: params.etfId,
           componentMint: c.componentMint,
           unitsPerShare: c.unitsPerShare,
+          tokenProgram: c.tokenProgram,
         })
       )
     );

@@ -65,7 +65,7 @@ The protocol authority **cannot**:
 ./scripts/verify-all.sh
 \`\`\`
 
-This runs the Rust unit and property/fuzz tests, checks the SBF binary SHA-256, typechecks and builds \`@laired/sdk\`, runs the 13 SBF validator tests, and builds the Lean 4 proofs with a 0 \`sorry\` / 0 \`admit\` / 0 custom \`axiom\` audit.
+This runs the Rust unit and property/fuzz tests, checks the SBF binary SHA-256, typechecks and builds \`@laired/sdk\`, runs the 15 SBF validator tests (e2e, security, events, Token-2022), and builds the Lean 4 proofs (139 theorems) with a 0 \`sorry\` / 0 \`admit\` / 0 custom \`axiom\` audit.
 
 ## 7. Responsible Disclosure
 

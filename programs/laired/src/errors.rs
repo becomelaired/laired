@@ -42,4 +42,10 @@ pub enum LairedError {
     MathOverflow,
     #[msg("Custody vault balance violates 1:1 backing invariant")]
     BackingInvariantViolated,
+    #[msg("Token-2022 mint carries an extension that violates 1:1 custody safety")]
+    UnsupportedTokenExtension,
+    #[msg("Account is not owned by a supported SPL token program")]
+    InvalidTokenProgram,
+    #[msg("Component mint account in remaining accounts does not match ETF component mint")]
+    InvalidComponentMintAccount,
 }

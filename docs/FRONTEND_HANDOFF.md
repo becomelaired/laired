@@ -16,6 +16,7 @@ This document is the integration reference for connecting the `web/` frontend an
 | **ETF Share Decimals** | `6` (`ETF_SHARE_DECIMALS = 6`; 1.0 UI share = `1_000_000` raw units) |
 | **Max Basket Components** | `8` (`MAX_COMPONENTS = 8`) |
 | **Protocol Fee Hard Cap** | `100` bps = `1.00%` (`MAX_PROTOCOL_FEE_BPS = 100`) |
+| **Live on Solana Devnet** | [Program `2Njr9R9S...RSg`](https://explorer.solana.com/address/2Njr9R9SPE3EJrVMUD8RDy23Gm3P6LBFyoCxUWRmwRSg?cluster=devnet), demo on-chain ETF `LRD3` at [`J6BL8dX9...JFvu`](https://explorer.solana.com/address/J6BL8dX9DSGwJcLF1bZy3fxPPoByoxi9QMP8jvP9JFvu?cluster=devnet). Point the SDK `Connection` at `https://api.devnet.solana.com`; see [`DEVNET_DEPLOYMENT.md`](DEVNET_DEPLOYMENT.md). |
 
 ---
 

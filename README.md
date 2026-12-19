@@ -12,7 +12,7 @@ Laired is an immutable on-chain ETF protocol on Solana with machine-checked Lean
 | `proofs/` | Machine-checked Lean 4 formal verification suite (`leanprover/lean4:v4.36.0`, **90 theorems**, zero `sorry`, zero `admit`, zero custom `axiom`). |
 | `sdk/` | TypeScript SDK (`@laired/sdk`) with PDA derivation, exact BigInt quote helpers, auto-ATA transaction builders, IDL, and typed event parsing/subscription helpers for `becomelaired.com`. |
 | `tests/` | Real SBF integration test suites (**13 tests** across E2E, security/stress, and event decoding) executed against the compiled `target/deploy/laired.so` binary on `solana-test-validator`. |
-| `scripts/` | `verify-all.sh` (one-command full verification), `run-sbf-tests.sh` (ephemeral validator test harness), and `deploy-devnet.sh` (Solana Devnet deploy script). |
+| `scripts/` | `verify-all.sh` (one-command full verification), `run-sbf-tests.sh` (ephemeral validator test harness), and `deploy-devnet.sh` (Solana Devnet deploy script), and `devnet-demo.mjs` (live Devnet on-chain ETF demo). |
 
 ## Core Protocol Guarantees
 
@@ -25,6 +25,10 @@ Laired is an immutable on-chain ETF protocol on Solana with machine-checked Lean
 ## Program ID
 
 `2Njr9R9SPE3EJrVMUD8RDy23Gm3P6LBFyoCxUWRmwRSg`
+
+## Live on Solana Devnet
+
+The program is deployed on Solana Devnet with a live 3-asset on-chain ETF (`LRD3`) that has been minted and partially redeemed, with exact 1:1 vault backing verified on-chain: [Program on Devnet Explorer](https://explorer.solana.com/address/2Njr9R9SPE3EJrVMUD8RDy23Gm3P6LBFyoCxUWRmwRSg?cluster=devnet). All verified addresses, transactions, and read-only inspection snippets are in [`docs/DEVNET_DEPLOYMENT.md`](docs/DEVNET_DEPLOYMENT.md).
 
 ## Machine-Checked Lean 4 Formal Verification (`proofs/`)
 

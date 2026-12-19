@@ -31,7 +31,7 @@ jobs:
             exit 1
           fi
 
-  sdk-and-api:
+  sdk-api-web:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -53,3 +53,9 @@ jobs:
           npm run typecheck
           npm run build
           npm test
+      - name: Install, typecheck, and build @laired/web
+        working-directory: web
+        run: |
+          npm install
+          npm run typecheck
+          npm run build

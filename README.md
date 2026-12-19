@@ -4,7 +4,7 @@
 
 Laired lets anyone create an on-chain ETF backed by 1 to 8 classic SPL Token or safe Token-2022 tokens with fixed basket weights. Users mint shares by depositing the exact underlying basket, and any holder can burn shares at any time to withdraw the exact underlying, even while minting is paused.
 
-The protocol math and Token-2022 custody policy are machine-checked in Lean 4 (**139 theorems, 0 `sorry`, 0 `admit`, 0 custom `axiom`**), exercised by seeded randomized Rust fuzz tests, and verified end-to-end against the compiled SBF binary.
+The protocol math and Token-2022 custody policy are machine-checked in Lean 4 (**154 theorems, 0 `sorry`, 0 `admit`, 0 custom `axiom`**), exercised by seeded randomized Rust fuzz tests, and verified end-to-end against the compiled SBF binary.
 
 ## Live Deployments
 
@@ -37,7 +37,7 @@ Production Mainnet deployment playbook: [docs/MAINNET_LAUNCH_RUNBOOK.md](docs/MA
 | TypeScript SDK (`@laired/sdk`) | Typecheck, build, & `laired-verify` PoR CLI | `cd sdk && npm run typecheck && npm run build` |
 | Real SBF integration tests | 15/15 tests on `solana-test-validator` (SPL + mixed Token-2022 + security + events) | `./scripts/run-sbf-tests.sh` |
 | Backend API (`@laired/api`) | Typecheck, build, unit & live Devnet HTTP tests (12/12) | `cd api && npm run typecheck && npm run build && npm test` |
-| Lean 4 formal proofs | **139 theorems** across 9 modules (0 `sorry`, 0 `admit`, 0 custom `axiom`) | `cd proofs && lake build` |
+| Lean 4 formal proofs | **154 theorems** across 9 modules (0 `sorry`, 0 `admit`, 0 custom `axiom`) | `cd proofs && lake build` |
 | Full reproducible suite | **6/6 stages** | `./scripts/verify-all.sh` |
 
 ## CLI Tools
@@ -64,7 +64,7 @@ MAINNET_RPC_URL="https://mainnet.helius-rpc.com/?api-key=<KEY>" node scripts/mai
 | Path | Description |
 | --- | --- |
 | `programs/laired/` | Solana Anchor program: 1–8 asset immutable baskets, SPL + safe Token-2022 custody, 1:1 minting, unconditional redemption, events |
-| `proofs/` | Lean 4 formal verification (`leanprover/lean4:v4.36.0`, 9 modules, 139 zero-sorry theorems) |
+| `proofs/` | Lean 4 formal verification (`leanprover/lean4:v4.36.0`, 9 modules, 154 zero-sorry theorems) |
 | `sdk/` | `@laired/sdk` TypeScript SDK: PDA derivation, BigInt quote helpers, tx builders, IDL, event parsing, and `laired-verify` PoR CLI |
 | `api/` | `@laired/api` Fastify REST API + Dockerfile + `render.yaml` Blueprint for live PoR, baskets, quotes, and protocol state |
 | `tests/` | Real SBF integration tests against compiled `laired.so` on `solana-test-validator` |

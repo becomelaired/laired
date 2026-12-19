@@ -41,8 +41,16 @@ pub mod laired {
         name: String,
         symbol: String,
         mint_fee_bps: u16,
+        allow_issuer_controlled: bool,
     ) -> Result<()> {
-        instructions::create_etf::handle_create_etf(ctx, etf_id, name, symbol, mint_fee_bps)
+        instructions::create_etf::handle_create_etf(
+            ctx,
+            etf_id,
+            name,
+            symbol,
+            mint_fee_bps,
+            allow_issuer_controlled,
+        )
     }
 
     pub fn add_component(ctx: Context<AddComponent>, units_per_share: u64) -> Result<()> {

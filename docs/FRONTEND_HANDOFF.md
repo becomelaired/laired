@@ -211,3 +211,20 @@ node sdk/dist/cli.js --rpc https://api.devnet.solana.com --json
 ```
 
 Or use `LairedClient.readOnly` from `@laired/sdk` directly in Node/TypeScript services.
+
+
+## Basket Safety Tiers (`allowIssuerControlled` / `safetyTier`)
+
+Every basket returned by `GET /api/baskets`, `GET /api/baskets/:address`, and `GET /api/baskets/:address/verify` includes two immutable on-chain safety fields:
+
+- `allowIssuerControlled`: `boolean` (default `false`)
+- `safetyTier`: `"strict_trustless" | "regulated_rwa"`
+
+| `safetyTier` | `allowIssuerControlled` | Allowed Component Assets | Recommended UI Badge |
+| --- | --- | --- | --- |
+| `"strict_trustless"` | `false` (default) | Classic SPL (`USDC`, `USDT`, `WSOL`, `cbBTC`, `WETH`, `WBTC`, `LINK`, `JLP`, `XAUt0`) + benign Token-2022 only. Zero issuer-control extensions. | **Strict 1:1** |
+| `"regulated_rwa"` | `true` (explicit opt-in) | All Strict assets + audited mainnet Token-2022 RWAs (`NVDAx`, `TSLAx`, `SPYx`, `QQQx`, `COINx`, `AAPLx`, `MSTRx`, `PAXG`). Still enforces 0-bps transfer fee, 0 active transfer hooks, and runtime exact `u64` vault delta checks. | **Regulated RWA** (with issuer-compliance disclosure) |
+
+When creating a basket with `@laired/sdk`:
+- Default (`allowIssuerControlled: false` or omitted): Strict Trustless Mode.
+- Opt-in (`allowIssuerControlled: true`): Regulated RWA Mode (SDK automatically passes 3 remaining accounts per component for `transfer_checked` on `mint_shares` and `redeem_shares`).

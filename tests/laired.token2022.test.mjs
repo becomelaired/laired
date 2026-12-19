@@ -485,4 +485,285 @@ describe("Laired Token-2022 SBF integration tests", () => {
     const etfAfter = await client.fetchEtf(etfId);
     assert.equal(etfAfter.componentCount, 0);
   });
+
+  it("3. enforces Strict Trustless default vs opt-in Regulated RWA mode (PermanentDelegate, 0-bps TransferFeeConfig, and hard rejections)", async () => {
+    // Mint A: Token-2022 with PermanentDelegate (Backed xStocks-style issuer control)
+    const permDelMint = await createToken2022MintWithExtensions({
+      connection,
+      payer: creator,
+      decimals: 8,
+      extensions: [ExtensionType.PermanentDelegate],
+      buildExtensionIxs: (mintPk) => [
+        createInitializePermanentDelegateInstruction(
+          mintPk,
+          creator.publicKey,
+          TOKEN_2022_PROGRAM_ID
+        ),
+      ],
+    });
+
+    // Mint B: Token-2022 with PermanentDelegate + 0-bps TransferFeeConfig (Paxos PAXG-style)
+    const zeroFeeRwaMint = await createToken2022MintWithExtensions({
+      connection,
+      payer: creator,
+      decimals: 6,
+      extensions: [ExtensionType.PermanentDelegate, ExtensionType.TransferFeeConfig],
+      buildExtensionIxs: (mintPk) => [
+        createInitializePermanentDelegateInstruction(
+          mintPk,
+          creator.publicKey,
+          TOKEN_2022_PROGRAM_ID
+        ),
+        createInitializeTransferFeeConfigInstruction(
+          mintPk,
+          creator.publicKey,
+          creator.publicKey,
+          0,
+          0n,
+          TOKEN_2022_PROGRAM_ID
+        ),
+      ],
+    });
+
+    // 3a. Strict Trustless basket (default allowIssuerControlled = false) MUST reject both
+    const strictEtfId = 301n;
+    const createStrictIx = await client.buildCreateEtfIx({
+      creator: creator.publicKey,
+      etfId: strictEtfId,
+      name: "Strict Rejects RWA",
+      symbol: "STRCT",
+      mintFeeBps: 0,
+    });
+    await sendIxs(connection, creator, [], [createStrictIx]);
+    const strictEtf = await client.fetchEtf(strictEtfId);
+    assert.equal(strictEtf.allowIssuerControlled, false);
+
+    await expectFail(async () => {
+      const ix = await client.buildAddComponentIx({
+        creator: creator.publicKey,
+        etfId: strictEtfId,
+        componentMint: permDelMint,
+        unitsPerShare: 100n,
+        tokenProgram: TOKEN_2022_PROGRAM_ID,
+      });
+      await sendIxs(connection, creator, [], [ix]);
+    }, "Strict basket rejects PermanentDelegate");
+
+    await expectFail(async () => {
+      const ix = await client.buildAddComponentIx({
+        creator: creator.publicKey,
+        etfId: strictEtfId,
+        componentMint: zeroFeeRwaMint,
+        unitsPerShare: 100n,
+        tokenProgram: TOKEN_2022_PROGRAM_ID,
+      });
+      await sendIxs(connection, creator, [], [ix]);
+    }, "Strict basket rejects 0-bps TransferFeeConfig + PermanentDelegate");
+
+    // 3b. Opt-in Regulated RWA basket (allowIssuerControlled = true)
+    const rwaEtfId = 302n;
+    const createRwaIx = await client.buildCreateEtfIx({
+      creator: creator.publicKey,
+      etfId: rwaEtfId,
+      name: "Regulated RWA Basket",
+      symbol: "RWAE",
+      mintFeeBps: 10,
+      allowIssuerControlled: true,
+    });
+    const createRwaSig = await sendIxs(connection, creator, [], [createRwaIx]);
+    const rwaEvents = await client.parseTransactionEvents(createRwaSig);
+    const createdEvt = rwaEvents.find((e) => e.name === "EtfCreated");
+    assert.ok(createdEvt, "Expected EtfCreated event");
+    assert.equal(createdEvt.data.allowIssuerControlled, true);
+
+    const rwaEtfBefore = await client.fetchEtf(rwaEtfId);
+    assert.equal(rwaEtfBefore.allowIssuerControlled, true);
+
+    // 3c. Regulated RWA basket MUST STILL reject non-zero TransferFeeConfig (50 bps)
+    const nonzeroFeeMint = await createToken2022MintWithExtensions({
+      connection,
+      payer: creator,
+      decimals: 6,
+      extensions: [ExtensionType.PermanentDelegate, ExtensionType.TransferFeeConfig],
+      buildExtensionIxs: (mintPk) => [
+        createInitializePermanentDelegateInstruction(
+          mintPk,
+          creator.publicKey,
+          TOKEN_2022_PROGRAM_ID
+        ),
+        createInitializeTransferFeeConfigInstruction(
+          mintPk,
+          creator.publicKey,
+          creator.publicKey,
+          50,
+          1_000_000n,
+          TOKEN_2022_PROGRAM_ID
+        ),
+      ],
+    });
+    await expectFail(async () => {
+      const ix = await client.buildAddComponentIx({
+        creator: creator.publicKey,
+        etfId: rwaEtfId,
+        componentMint: nonzeroFeeMint,
+        unitsPerShare: 100n,
+        tokenProgram: TOKEN_2022_PROGRAM_ID,
+      });
+      await sendIxs(connection, creator, [], [ix]);
+    }, "Regulated RWA basket still rejects non-zero TransferFeeConfig");
+
+    // 3d. Regulated RWA basket MUST STILL reject active TransferHook (programId != null)
+    const activeHookMint = await createToken2022MintWithExtensions({
+      connection,
+      payer: creator,
+      decimals: 6,
+      extensions: [ExtensionType.TransferHook],
+      buildExtensionIxs: (mintPk) => [
+        createInitializeTransferHookInstruction(
+          mintPk,
+          creator.publicKey,
+          Keypair.generate().publicKey,
+          TOKEN_2022_PROGRAM_ID
+        ),
+      ],
+    });
+    await expectFail(async () => {
+      const ix = await client.buildAddComponentIx({
+        creator: creator.publicKey,
+        etfId: rwaEtfId,
+        componentMint: activeHookMint,
+        unitsPerShare: 100n,
+        tokenProgram: TOKEN_2022_PROGRAM_ID,
+      });
+      await sendIxs(connection, creator, [], [ix]);
+    }, "Regulated RWA basket still rejects active TransferHook");
+
+    // 3e. Regulated RWA basket MUST STILL reject NonTransferable
+    const ntMint = await createToken2022MintWithExtensions({
+      connection,
+      payer: creator,
+      decimals: 6,
+      extensions: [ExtensionType.NonTransferable],
+      buildExtensionIxs: (mintPk) => [
+        createInitializeNonTransferableMintInstruction(mintPk, TOKEN_2022_PROGRAM_ID),
+      ],
+    });
+    await expectFail(async () => {
+      const ix = await client.buildAddComponentIx({
+        creator: creator.publicKey,
+        etfId: rwaEtfId,
+        componentMint: ntMint,
+        unitsPerShare: 100n,
+        tokenProgram: TOKEN_2022_PROGRAM_ID,
+      });
+      await sendIxs(connection, creator, [], [ix]);
+    }, "Regulated RWA basket still rejects NonTransferable");
+
+    // 3f. Regulated RWA basket ACCEPTS both PermanentDelegate and 0-bps TransferFeeConfig + PermanentDelegate
+    const addA = await client.buildAddComponentIx({
+      creator: creator.publicKey,
+      etfId: rwaEtfId,
+      componentMint: permDelMint,
+      unitsPerShare: 250n,
+      tokenProgram: TOKEN_2022_PROGRAM_ID,
+    });
+    const addB = await client.buildAddComponentIx({
+      creator: creator.publicKey,
+      etfId: rwaEtfId,
+      componentMint: zeroFeeRwaMint,
+      unitsPerShare: 500n,
+      tokenProgram: TOKEN_2022_PROGRAM_ID,
+    });
+    const finIx = await client.buildFinalizeEtfIx({
+      creator: creator.publicKey,
+      etfId: rwaEtfId,
+    });
+    await sendIxs(connection, creator, [], [addA, addB, finIx]);
+
+    const rwaEtf = await client.fetchEtf(rwaEtfId);
+    assert.equal(rwaEtf.finalized, true);
+    assert.equal(rwaEtf.componentCount, 2);
+
+    // Fund user with both Regulated RWA tokens
+    const userAtaA = await getOrCreateAssociatedTokenAccount(
+      connection,
+      user,
+      permDelMint,
+      user.publicKey,
+      false,
+      "confirmed",
+      undefined,
+      TOKEN_2022_PROGRAM_ID
+    );
+    const userAtaB = await getOrCreateAssociatedTokenAccount(
+      connection,
+      user,
+      zeroFeeRwaMint,
+      user.publicKey,
+      false,
+      "confirmed",
+      undefined,
+      TOKEN_2022_PROGRAM_ID
+    );
+    await mintTo(
+      connection,
+      creator,
+      permDelMint,
+      userAtaA.address,
+      creator,
+      1_000_000_000n,
+      [],
+      undefined,
+      TOKEN_2022_PROGRAM_ID
+    );
+    await mintTo(
+      connection,
+      creator,
+      zeroFeeRwaMint,
+      userAtaB.address,
+      creator,
+      2_000_000_000n,
+      [],
+      undefined,
+      TOKEN_2022_PROGRAM_ID
+    );
+
+    // Mint 1,000,000 raw shares (1.000000 RWAE) via transfer_checked
+    const sharesToMint = 1_000_000n;
+    const builtMint = await client.buildMintTransaction({
+      user: user.publicKey,
+      etf: rwaEtf,
+      shares: sharesToMint,
+      treasury: treasury.publicKey,
+    });
+    await sendAndConfirmTransaction(connection, builtMint.transaction, [user], {
+      commitment: "confirmed",
+    });
+
+    // Verify exact 1:1 vault backing
+    const rwaEtfAfterMint = await client.fetchEtf(rwaEtfId);
+    assert.equal(rwaEtfAfterMint.totalShares, sharesToMint);
+    const solvency = await client.fetchVaultBalances(rwaEtfAfterMint);
+    assert.equal(solvency.isSolvent, true);
+    assert.equal(solvency.isExact, true);
+    assert.equal(solvency.vaults[0].balance, sharesToMint * 250n);
+    assert.equal(solvency.vaults[1].balance, sharesToMint * 500n);
+
+    // Redeem user's shares 1:1 back out of custody vaults
+    const expectedQuote = quoteMint(sharesToMint, rwaEtf.mintFeeBps, rwaEtf.components);
+    const builtRedeem = await client.buildRedeemTransaction({
+      user: user.publicKey,
+      etf: rwaEtfAfterMint,
+      shares: expectedQuote.userShares,
+    });
+    await sendAndConfirmTransaction(connection, builtRedeem.transaction, [user], {
+      commitment: "confirmed",
+    });
+
+    const rwaEtfAfterRedeem = await client.fetchEtf(rwaEtfId);
+    assert.equal(rwaEtfAfterRedeem.totalShares, expectedQuote.feeShares);
+    const solvencyAfterRedeem = await client.fetchVaultBalances(rwaEtfAfterRedeem);
+    assert.equal(solvencyAfterRedeem.isExact, true);
+    assert.equal(solvencyAfterRedeem.isSolvent, true);
+  });
 });

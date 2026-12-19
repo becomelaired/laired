@@ -144,10 +144,14 @@ function parseMintAccount(owner, base64Data) {
   const program = isSpl ? "SPL" : isToken2022 ? "Token-2022" : `Unknown(${owner})`;
 
   const extensions = [];
-  const blockedReasons = [];
+  const strictBlockedReasons = [];
+  const rwaBlockedReasons = [];
+  let hasNonZeroTransferFee = false;
+  let hasConfidentialTransferFee = false;
 
   if (!isSpl && !isToken2022) {
-    blockedReasons.push(`InvalidTokenProgram(${owner})`);
+    strictBlockedReasons.push(`InvalidTokenProgram(${owner})`);
+    rwaBlockedReasons.push(`InvalidTokenProgram(${owner})`);
   } else if (isToken2022 && buf.length > 165) {
     // Byte 165 is AccountType (1 == Mint); TLV starts at offset 166
     let offset = 166;
@@ -165,15 +169,66 @@ function parseMintAccount(owner, base64Data) {
         const isFrozen = stateByte === 2;
         extensions.push(isFrozen ? "DefaultAccountState(Frozen)" : "DefaultAccountState(Initialized)");
         if (isFrozen) {
-          blockedReasons.push("DefaultAccountState(Frozen)");
+          strictBlockedReasons.push("DefaultAccountState(Frozen)");
+          rwaBlockedReasons.push("DefaultAccountState(Frozen)");
         }
+      } else if (extType === 1) {
+        // TransferFeeConfig: older_bps at +88, newer_bps at +106
+        const olderBps = extLen >= 90 ? view.getUint16(offset + 88, true) : 1;
+        const newerBps = extLen >= 108 ? view.getUint16(offset + 106, true) : 1;
+        const isNonZero = olderBps > 0 || newerBps > 0;
+        if (isNonZero) hasNonZeroTransferFee = true;
+        extensions.push(`TransferFeeConfig(${olderBps}/${newerBps}bps)`);
+        strictBlockedReasons.push("TransferFeeConfig");
+        if (isNonZero) {
+          rwaBlockedReasons.push(`TransferFeeConfig(${olderBps}/${newerBps}bps)`);
+        }
+      } else if (extType === 14) {
+        // TransferHook: authority [0..32], program_id [32..64] (all zeros == None)
+        let hasProgram = false;
+        if (extLen >= 64) {
+          for (let j = 32; j < 64; j++) {
+            if (buf[offset + j] !== 0) {
+              hasProgram = true;
+              break;
+            }
+          }
+        } else {
+          hasProgram = true;
+        }
+        extensions.push(hasProgram ? "TransferHook(Active)" : "TransferHook(None)");
+        strictBlockedReasons.push("TransferHook");
+        if (hasProgram) {
+          rwaBlockedReasons.push("TransferHook(Active)");
+        }
+      } else if (extType === 26) {
+        // PausableConfig: authority [0..32], paused [32]
+        const isPaused = extLen >= 33 ? buf[offset + 32] !== 0 : true;
+        extensions.push(isPaused ? "Pausable(Paused)" : "Pausable(Unpaused)");
+        strictBlockedReasons.push("Pausable");
+        if (isPaused) {
+          rwaBlockedReasons.push("Pausable(Paused)");
+        }
+      } else if (extType === 12 || extType === 4) {
+        // PermanentDelegate (12) / ConfidentialTransferMint (4): allowed only in Regulated RWA mode
+        extensions.push(extName);
+        strictBlockedReasons.push(extName);
+      } else if (extType === 16) {
+        // ConfidentialTransferFeeConfig (16): allowed in Regulated RWA only when transfer fee == 0 bps
+        hasConfidentialTransferFee = true;
+        extensions.push(extName);
+        strictBlockedReasons.push(extName);
       } else {
         extensions.push(extName);
         if (!ALWAYS_SAFE_EXTENSIONS.has(extType)) {
-          blockedReasons.push(extName);
+          strictBlockedReasons.push(extName);
+          rwaBlockedReasons.push(extName);
         }
       }
       offset += extLen;
+    }
+    if (hasConfidentialTransferFee && hasNonZeroTransferFee) {
+      rwaBlockedReasons.push("ConfidentialTransferFeeConfig");
     }
   }
 
@@ -186,8 +241,11 @@ function parseMintAccount(owner, base64Data) {
     mintAuthority,
     freezeAuthority,
     extensions,
-    supported: blockedReasons.length === 0,
-    blockedReasons,
+    supported: strictBlockedReasons.length === 0,
+    strictSupported: strictBlockedReasons.length === 0,
+    regulatedRwaSupported: rwaBlockedReasons.length === 0,
+    blockedReasons: strictBlockedReasons,
+    rwaBlockedReasons,
   };
 }
 
@@ -267,15 +325,25 @@ async function main() {
       supplyUi: parsed.supplyUi,
       extensions: parsed.extensions,
       supported: parsed.supported,
+      strictSupported: parsed.strictSupported,
+      regulatedRwaSupported: parsed.regulatedRwaSupported,
       blockedReasons: parsed.blockedReasons,
-      status: parsed.supported
+      rwaBlockedReasons: parsed.rwaBlockedReasons,
+      strictStatus: parsed.strictSupported ? "SUPPORTED" : "BLOCKED",
+      rwaStatus: parsed.regulatedRwaSupported
         ? "SUPPORTED"
-        : `BLOCKED (${parsed.blockedReasons.join(", ")})`,
+        : `BLOCKED (${parsed.rwaBlockedReasons.join(", ")})`,
+      status: parsed.strictSupported
+        ? "STRICT + RWA"
+        : parsed.regulatedRwaSupported
+          ? "RWA ONLY (opt-in)"
+          : `BLOCKED (${parsed.rwaBlockedReasons.join(", ")})`,
     };
   });
 
-  const supportedCount = tokenResults.filter((r) => r.supported).length;
-  const blockedCount = tokenResults.length - supportedCount;
+  const supportedCount = tokenResults.filter((r) => r.strictSupported).length;
+  const rwaSupportedCount = tokenResults.filter((r) => r.regulatedRwaSupported).length;
+  const blockedCount = tokenResults.length - rwaSupportedCount;
 
   const report = {
     cluster: "mainnet-beta",
@@ -285,8 +353,9 @@ async function main() {
     lairedMint: lairedChecks,
     summary: {
       totalAudited: tokenResults.length,
-      supported: supportedCount,
-      blocked: blockedCount,
+      strictSupported: supportedCount,
+      regulatedRwaSupported: rwaSupportedCount,
+      blockedInBoth: blockedCount,
     },
     tokens: tokenResults,
   };
@@ -335,7 +404,7 @@ async function main() {
 
   console.log("-".repeat(112));
   console.log(
-    `Summary: ${tokenResults.length} mainnet assets audited — ${supportedCount} SUPPORTED, ${blockedCount} BLOCKED (strict 1:1 custody guard)`
+    `Summary: ${tokenResults.length} mainnet assets audited — ${supportedCount} STRICT TRUSTLESS, ${rwaSupportedCount} REGULATED RWA (opt-in), ${blockedCount} BLOCKED in both`
   );
   console.log("================================================================================================================");
 

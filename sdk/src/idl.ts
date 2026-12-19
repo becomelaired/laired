@@ -215,6 +215,10 @@ export const LAIRED_IDL: Idl = {
         {
           "name": "mint_fee_bps",
           "type": "u16"
+        },
+        {
+          "name": "allow_issuer_controlled",
+          "type": "bool"
         }
       ]
     },
@@ -1057,6 +1061,10 @@ export const LAIRED_IDL: Idl = {
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "allow_issuer_controlled",
+            "type": "bool"
           }
         ]
       }
@@ -1125,6 +1133,10 @@ export const LAIRED_IDL: Idl = {
           {
             "name": "mint_fee_bps",
             "type": "u16"
+          },
+          {
+            "name": "allow_issuer_controlled",
+            "type": "bool"
           }
         ]
       }

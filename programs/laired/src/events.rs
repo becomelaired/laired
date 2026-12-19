@@ -23,6 +23,7 @@ pub struct EtfCreated {
     pub name: String,
     pub symbol: String,
     pub mint_fee_bps: u16,
+    pub allow_issuer_controlled: bool,
 }
 
 #[event]

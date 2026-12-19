@@ -69,6 +69,7 @@ export interface EtfBasketAccount {
   components: ComponentSpec[];
   etfMintBump: number;
   bump: number;
+  allowIssuerControlled: boolean;
 }
 
 export interface VaultBalanceStatus {
@@ -182,7 +183,18 @@ function parseEtfBasket(address: PublicKey, raw: any): EtfBasketAccount {
     components: active,
     etfMintBump: Number(raw.etfMintBump ?? raw.etf_mint_bump),
     bump: Number(raw.bump),
+    allowIssuerControlled: Boolean(raw.allowIssuerControlled ?? raw.allow_issuer_controlled ?? false),
   };
+}
+
+function decodeEtfBasketAccountData(data: Buffer): any {
+  try {
+    return ACCOUNTS_CODER.decode("EtfBasket", data);
+  } catch {
+    // Backward-compatible decode for legacy Devnet EtfBasket accounts created
+    // before the trailing allow_issuer_controlled: bool field was appended.
+    return ACCOUNTS_CODER.decode("EtfBasket", Buffer.concat([data, Buffer.from([0])]));
+  }
 }
 
 /**
@@ -224,7 +236,7 @@ export async function fetchEtfByAddress(
   if (!info) {
     throw new Error(`EtfBasket account not found at ${etfAddress.toBase58()}`);
   }
-  const decoded = ACCOUNTS_CODER.decode("EtfBasket", info.data);
+  const decoded = decodeEtfBasketAccountData(info.data);
   return parseEtfBasket(etfAddress, decoded);
 }
 
@@ -249,7 +261,7 @@ export async function fetchAllEtfs(
   });
 
   const etfs = accounts.map(({ pubkey, account }) => {
-    const decoded = ACCOUNTS_CODER.decode("EtfBasket", account.data);
+    const decoded = decodeEtfBasketAccountData(account.data);
     return parseEtfBasket(pubkey, decoded);
   });
 
@@ -441,7 +453,8 @@ export class LairedClient {
     user: PublicKey,
     components: ComponentSpec[],
     userComponentAccounts?: PublicKey[],
-    componentTokenPrograms?: PublicKey[]
+    componentTokenPrograms?: PublicKey[],
+    includeMint: boolean = false
   ): AccountMeta[] {
     const metas: AccountMeta[] = [];
     for (let i = 0; i < components.length; i++) {
@@ -454,6 +467,9 @@ export class LairedClient {
         { pubkey: userAta, isWritable: true, isSigner: false },
         { pubkey: comp.vault, isWritable: true, isSigner: false }
       );
+      if (includeMint) {
+        metas.push({ pubkey: comp.mint, isWritable: false, isSigner: false });
+      }
     }
     return metas;
   }
@@ -500,12 +516,19 @@ export class LairedClient {
     name: string;
     symbol: string;
     mintFeeBps: number;
+    allowIssuerControlled?: boolean;
   }): Promise<TransactionInstruction> {
     const [protocolConfig] = deriveProtocolConfigPda(this.programId);
     const [etf] = deriveEtfPda(params.etfId, this.programId);
     const [etfMint] = deriveEtfMintPda(etf, this.programId);
     return this.program.methods
-      .createEtf(toBN(params.etfId), params.name, params.symbol, params.mintFeeBps)
+      .createEtf(
+        toBN(params.etfId),
+        params.name,
+        params.symbol,
+        params.mintFeeBps,
+        Boolean(params.allowIssuerControlled ?? false)
+      )
       .accountsPartial({
         creator: params.creator,
         protocolConfig,
@@ -600,7 +623,8 @@ export class LairedClient {
       params.user,
       params.etf.components,
       params.userComponentAccounts,
-      componentTokenPrograms
+      componentTokenPrograms,
+      params.etf.allowIssuerControlled
     );
 
     return this.program.methods
@@ -646,7 +670,8 @@ export class LairedClient {
       params.user,
       params.etf.components,
       params.userComponentAccounts,
-      componentTokenPrograms
+      componentTokenPrograms,
+      params.etf.allowIssuerControlled
     );
 
     return this.program.methods
@@ -830,6 +855,7 @@ export class LairedClient {
     name: string;
     symbol: string;
     mintFeeBps: number;
+    allowIssuerControlled?: boolean;
     components: CreateEtfComponentInput[];
     finalize?: boolean;
     maxComponentsPerTx?: number;
@@ -852,6 +878,7 @@ export class LairedClient {
       name: params.name,
       symbol: params.symbol,
       mintFeeBps: params.mintFeeBps,
+      allowIssuerControlled: params.allowIssuerControlled,
     });
 
     const addIxs = await Promise.all(

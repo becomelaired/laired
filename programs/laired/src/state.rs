@@ -52,6 +52,10 @@ pub struct EtfBasket {
     pub components: [EtfComponent; MAX_COMPONENTS],
     pub etf_mint_bump: u8,
     pub bump: u8,
+    /// Explicit per-basket opt-in for Regulated RWA Token-2022 assets carrying issuer-control
+    /// extensions (e.g. Backed xStocks NVDAx/TSLAx/SPYx and Paxos PAXG).
+    /// Default is false (Strict Trustless 1:1 mode).
+    pub allow_issuer_controlled: bool,
 }
 
 impl EtfBasket {

@@ -53,6 +53,7 @@ pub fn handle_create_etf(
     name: String,
     symbol: String,
     mint_fee_bps: u16,
+    allow_issuer_controlled: bool,
 ) -> Result<()> {
     require!(
         !name.is_empty() && name.len() <= MAX_NAME_LEN,
@@ -81,6 +82,7 @@ pub fn handle_create_etf(
     etf.components = [EtfComponent::default(); MAX_COMPONENTS];
     etf.etf_mint_bump = ctx.bumps.etf_mint;
     etf.bump = ctx.bumps.etf;
+    etf.allow_issuer_controlled = allow_issuer_controlled;
 
     let config = &mut ctx.accounts.protocol_config;
     config.etf_count = config
@@ -96,6 +98,7 @@ pub fn handle_create_etf(
         name,
         symbol,
         mint_fee_bps,
+        allow_issuer_controlled,
     });
 
     Ok(())
@@ -153,8 +156,12 @@ pub fn handle_add_component(
         LairedError::DuplicateComponentMint
     );
 
-    // Enforce strict 1:1 custody safety on Token-2022 mint extensions.
-    validate_component_mint(&ctx.accounts.component_mint.to_account_info())?;
+    // Enforce 1:1 custody safety on Token-2022 mint extensions according to the basket's
+    // explicit safety tier (strict trustless by default; opt-in Regulated RWA mode when set).
+    validate_component_mint(
+        &ctx.accounts.component_mint.to_account_info(),
+        etf.allow_issuer_controlled,
+    )?;
 
     let vault_key = ctx.accounts.vault.key();
     let decimals = ctx.accounts.component_mint.decimals;

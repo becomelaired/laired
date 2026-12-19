@@ -28,6 +28,7 @@ export interface EtfCreatedEvent {
   name: string;
   symbol: string;
   mintFeeBps: number;
+  allowIssuerControlled: boolean;
 }
 
 export interface ComponentAddedEvent {
@@ -143,6 +144,7 @@ function normalizeEvent(name: string, d: Record<string, unknown>): LairedEvent |
           name: String(d.name),
           symbol: String(d.symbol),
           mintFeeBps: Number(d.mint_fee_bps ?? d.mintFeeBps),
+          allowIssuerControlled: Boolean(d.allow_issuer_controlled ?? d.allowIssuerControlled ?? false),
         },
       };
     case "ComponentAdded":

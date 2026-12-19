@@ -14,6 +14,7 @@ import {
 } from "@laired/sdk";
 
 export type TokenStandard = "SPL" | "Token-2022";
+export type SafetyTier = "strict_trustless" | "regulated_rwa";
 export type ProofOfReserveStatus =
   | "PASS_EXACT"
   | "PASS_SURPLUS"
@@ -49,6 +50,8 @@ export interface BasketSummaryDto {
   mintFeeBps: number;
   mintPaused: boolean;
   finalized: boolean;
+  allowIssuerControlled: boolean;
+  safetyTier: SafetyTier;
   componentCount: number;
   standards: {
     splCount: number;
@@ -78,6 +81,8 @@ export interface BasketVerifyDto {
   slot: number;
   verifiedAt: string;
   finalized: boolean;
+  allowIssuerControlled: boolean;
+  safetyTier: SafetyTier;
   verified: boolean;
   isSolvent: boolean;
   isExact: boolean;
@@ -124,6 +129,10 @@ export class RpcLairedDataSource implements LairedDataSource {
   async getVaultBalances(etf: EtfBasketAccount): Promise<EtfSolvencyReport> {
     return fetchVaultBalances(this.connection, etf);
   }
+}
+
+export function classifySafetyTier(allowIssuerControlled: boolean): SafetyTier {
+  return allowIssuerControlled ? "regulated_rwa" : "strict_trustless";
 }
 
 export function classifyTokenStandard(tokenProgram: PublicKey): TokenStandard {
@@ -189,6 +198,8 @@ export function toBasketDetail(
     mintFeeBps: etf.mintFeeBps,
     mintPaused: etf.mintPaused,
     finalized: etf.finalized,
+    allowIssuerControlled: etf.allowIssuerControlled,
+    safetyTier: classifySafetyTier(etf.allowIssuerControlled),
     componentCount: etf.componentCount,
     standards: {
       splCount,
@@ -231,6 +242,8 @@ export function toBasketVerify(
     slot,
     verifiedAt,
     finalized: etf.finalized,
+    allowIssuerControlled: etf.allowIssuerControlled,
+    safetyTier: classifySafetyTier(etf.allowIssuerControlled),
     verified: etf.finalized && solvency.isSolvent,
     isSolvent: solvency.isSolvent,
     isExact: solvency.isExact,

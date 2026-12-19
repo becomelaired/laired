@@ -201,12 +201,12 @@ describe("@laired/api unit tests (deterministic data source)", () => {
     assert.equal(res.headers.get("access-control-allow-origin"), "*");
   });
 
-  it("GET /api/proofs parses real Lean 4 modules with 139 zero-sorry theorems", async () => {
+  it("GET /api/proofs parses real Lean 4 modules with 154 zero-sorry theorems", async () => {
     const res = await fetch(`${baseUrl}/api/proofs`);
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.available, true);
-    assert.equal(body.theoremCount, 139);
+    assert.equal(body.theoremCount, 154);
     assert.equal(body.sorryCount, 0);
     assert.equal(body.admitCount, 0);
     assert.equal(body.axiomCount, 0);
@@ -222,7 +222,7 @@ describe("@laired/api unit tests (deterministic data source)", () => {
     assert.equal(body.finalizedBaskets, 2);
     assert.equal(body.verified1to1Baskets, 1);
     assert.equal(body.allFinalizedVerified1to1, false);
-    assert.equal(body.proofs.theoremCount, 139);
+    assert.equal(body.proofs.theoremCount, 154);
     assert.equal(body.proofs.zeroSorryVerified, true);
   });
 
@@ -396,7 +396,7 @@ describe("@laired/api live Devnet smoke tests (LRD3 + LRD22)", { skip: SKIP_LIVE
     const statsBody = await statsRes.json();
     assert.ok(statsBody.verified1to1Baskets >= 2);
     assert.equal(statsBody.allFinalizedVerified1to1, true);
-    assert.equal(statsBody.proofs.theoremCount, 139);
+    assert.equal(statsBody.proofs.theoremCount, 154);
   });
 
   it("GET /api/baskets/:address/verify & POST /api/quote/* work against live LRD22", async () => {

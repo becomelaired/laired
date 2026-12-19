@@ -17,3 +17,6 @@ sdk/dist/
 # OS / Editor
 .DS_Store
 *.swp
+
+# Local deployer keypairs (NEVER commit)
+.keys/

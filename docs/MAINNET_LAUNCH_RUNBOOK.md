@@ -1,13 +1,12 @@
 # Laired Protocol — Mainnet Launch Runbook
 
-Actionable production launch playbook for deploying the Laired 1:1 on-chain ETF protocol, `@laired/api`, and `@laired/web` to Solana Mainnet (`becomelaired.com`).
+Actionable production launch playbook for deploying the Laired 1:1 on-chain ETF protocol and `@laired/api` to Solana Mainnet (`becomelaired.com`).
 
 ## 0. Pre-Launch Checklist
 
-1. **Full reproducible verification suite passes (7/7):**
+1. **Full reproducible verification suite passes (6/6):**
    ```bash
    ./scripts/verify-all.sh
-   cd web && npm run test:e2e
    ```
 2. **Run live Mainnet preflight check:**
    ```bash
@@ -20,7 +19,7 @@ Actionable production launch playbook for deploying the Laired 1:1 on-chain ETF 
    - Mint Authority: `null (REVOKED) [PASS]`
    - Freeze Authority: `null (REVOKED) [PASS]`
 3. **Fund an isolated Mainnet deployer keypair** with ~4.0 SOL (rent-exempt program buffer + deploy fees) and keep it strictly isolated from all other projects.
-4. **Provision a dedicated Helius Mainnet RPC endpoint** for deploy, `@laired/api`, and `@laired/web`.
+4. **Provision a dedicated Helius Mainnet RPC endpoint** for deploy, `@laired/api`, and the `becomelaired.com` frontend.
 
 ---
 
@@ -119,18 +118,9 @@ Laired's formally verified 1:1 custody invariant (`vault_balance[i] == total_sha
 
 ---
 
-## 4. Deploying `@laired/web` to `becomelaired.com`
+## 4. Frontend (`becomelaired.com`)
 
-`@laired/web` is a static Vite + React + Tailwind v4 SPA (`web/dist`, build command `npm run build`, publish directory `dist`).
-
-Configure these build-time environment variables on Netlify or Vercel for `becomelaired.com`:
-
-| Variable | Production Value |
-| --- | --- |
-| `VITE_CLUSTER` | `mainnet-beta` |
-| `VITE_RPC_URL` | `https://mainnet.helius-rpc.com/?api-key=<KEY>` |
-| `VITE_PROGRAM_ID` | `<MAINNET_PROGRAM_ID>` |
-| `VITE_API_URL` | `https://<api-host>` |
+The website at `https://becomelaired.com` is maintained separately. Before launch, confirm it points at the Mainnet program ID, a dedicated Mainnet RPC endpoint, and the production `@laired/api` host. See [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md) for the SDK integration reference.
 
 ---
 

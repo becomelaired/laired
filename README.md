@@ -13,7 +13,7 @@ The protocol math and Token-2022 custody policy are machine-checked in Lean 4 (*
 | Devnet Program | `2Njr9R9SPE3EJrVMUD8RDy23Gm3P6LBFyoCxUWRmwRSg` | [Solana Explorer](https://explorer.solana.com/address/2Njr9R9SPE3EJrVMUD8RDy23Gm3P6LBFyoCxUWRmwRSg?cluster=devnet) |
 | Live Devnet ETF #1 (`LRD3`) | 3-asset SPL basket (6, 8, 9 dec) — 100% 1:1 exact | [Solana Explorer](https://explorer.solana.com/address/J6BL8dX9DSGwJcLF1bZy3fxPPoByoxi9QMP8jvP9JFvu?cluster=devnet) |
 | Live Devnet ETF #2 (`LRD22`) | Mixed SPL + Token-2022 basket (6, 8 dec) — 100% 1:1 exact | [Solana Explorer](https://explorer.solana.com/address/61DHT3fif1ymViXhUBe6A6bMGWaokaRz6GQrySvD7dwc?cluster=devnet) |
-| Web dApp Preview (`@laired/web`) | Live Devnet PoR, Mint/Redeem, 1–8 ETF Builder, 139 Proofs | [laired-app-preview.netlify.app](https://laired-app-preview.netlify.app) |
+| Website | Laired. On-chain ETFs on Lean. | [becomelaired.com](https://becomelaired.com) |
 | `$LAIRED` Mainnet Token | `F5eDhfbodUyMS4UCfmnpjNQwte3sPLzZH5XXpwGnXX4e` (mint & freeze revoked) | [Solana Explorer](https://explorer.solana.com/address/F5eDhfbodUyMS4UCfmnpjNQwte3sPLzZH5XXpwGnXX4e) |
 
 All Devnet addresses, transactions, and read-only inspection snippets: [docs/DEVNET_DEPLOYMENT.md](docs/DEVNET_DEPLOYMENT.md).  
@@ -37,9 +37,8 @@ Production Mainnet deployment playbook: [docs/MAINNET_LAUNCH_RUNBOOK.md](docs/MA
 | TypeScript SDK (`@laired/sdk`) | Typecheck, build, & `laired-verify` PoR CLI | `cd sdk && npm run typecheck && npm run build` |
 | Real SBF integration tests | 15/15 tests on `solana-test-validator` (SPL + mixed Token-2022 + security + events) | `./scripts/run-sbf-tests.sh` |
 | Backend API (`@laired/api`) | Typecheck, build, unit & live Devnet HTTP tests (12/12) | `cd api && npm run typecheck && npm run build && npm test` |
-| Web dApp (`@laired/web`) | Proofs manifest, typecheck, production Vite build & Playwright E2E smoke test | `cd web && npm run typecheck && npm run build && npm run test:e2e` |
 | Lean 4 formal proofs | **139 theorems** across 9 modules (0 `sorry`, 0 `admit`, 0 custom `axiom`) | `cd proofs && lake build` |
-| Full reproducible suite | **7/7 stages** | `./scripts/verify-all.sh` |
+| Full reproducible suite | **6/6 stages** | `./scripts/verify-all.sh` |
 
 ## CLI Tools
 
@@ -68,7 +67,6 @@ MAINNET_RPC_URL="https://mainnet.helius-rpc.com/?api-key=<KEY>" node scripts/mai
 | `proofs/` | Lean 4 formal verification (`leanprover/lean4:v4.36.0`, 9 modules, 139 zero-sorry theorems) |
 | `sdk/` | `@laired/sdk` TypeScript SDK: PDA derivation, BigInt quote helpers, tx builders, IDL, event parsing, and `laired-verify` PoR CLI |
 | `api/` | `@laired/api` Fastify REST API + Dockerfile + `render.yaml` Blueprint for live PoR, baskets, quotes, and protocol state |
-| `web/` | `@laired/web` React + Vite + Tailwind v4 dApp (Live ETFs PoR, Mint/Redeem, 1–8 Create ETF, 139 Proofs Explorer, Playwright E2E) |
 | `tests/` | Real SBF integration tests against compiled `laired.so` on `solana-test-validator` |
 | `scripts/` | `verify-all.sh`, `run-sbf-tests.sh`, `mainnet-preflight.mjs`, `deploy-mainnet.sh`, `deploy-devnet.sh`, `devnet-demo*.mjs` |
 | `docs/` | [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md), [Mainnet Launch Runbook](docs/MAINNET_LAUNCH_RUNBOOK.md), [Devnet Deployment](docs/DEVNET_DEPLOYMENT.md), [Frontend Handoff](docs/FRONTEND_HANDOFF.md) |
@@ -76,8 +74,7 @@ MAINNET_RPC_URL="https://mainnet.helius-rpc.com/?api-key=<KEY>" node scripts/mai
 ## Quickstart Commands
 
 ```bash
-./scripts/verify-all.sh                                    # full 7-stage verification suite
-cd web && npm run test:e2e                                 # Playwright headless Chromium E2E smoke test
+./scripts/verify-all.sh                                    # full 6-stage verification suite
 node scripts/mainnet-preflight.mjs                         # live Solana Mainnet preflight & asset audit
 node sdk/dist/cli.js --rpc https://api.devnet.solana.com   # live Devnet Proof-of-Reserve audit
 ./scripts/deploy-mainnet.sh                                # safe Mainnet deploy dry-run

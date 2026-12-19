@@ -1,6 +1,6 @@
 # Laired Frontend & API Handoff Guide (`becomelaired.com`)
 
-This document is the integration reference for connecting the `web/` frontend and `api/` backend to the Laired Solana Anchor program via `@laired/sdk`.
+This document is the integration reference for connecting the `becomelaired.com` frontend and `api/` backend to the Laired Solana Anchor program via `@laired/sdk`.
 
 ---
 
@@ -182,7 +182,7 @@ const sub = subscribeEvents(
 // Later: await sub.unsubscribe();
 ```
 
-## 4. Integration Checklist for `web/` and `api/`
+## 4. Integration Checklist for the Frontend and `api/`
 
 ### `api/` Backend Checklist
 - [ ] Configure RPC endpoint (`SOLANA_RPC_URL`, use a dedicated Helius/Triton RPC in production to avoid public RPC rate limits on `getProgramAccounts`).
@@ -190,7 +190,7 @@ const sub = subscribeEvents(
 - [ ] Expose per-ETF solvency status using `fetchVaultBalances(connection, etf)` (displays live 1:1 custody backing per component vault).
 - [ ] Index Anchor events (`EtfCreated`, `ComponentAdded`, `EtfFinalized`, `SharesMinted`, `SharesRedeemed`, `EtfMintPauseUpdated`, `GlobalMintPauseUpdated`, `ProtocolConfigUpdated`) for historical charts and activity feeds.
 
-### `web/` Frontend Checklist
+### Frontend Checklist (`becomelaired.com`)
 - [ ] Connect standard Solana Wallet Adapter (`@solana/wallet-adapter-react`) — do not hardcode a single wallet brand.
 - [ ] Use `quoteMint` / `quoteRedeem` to preview exact token amounts (zero rounding surprises) before prompting wallet signature.
 - [ ] Check `etf.finalized`: only show mint/redeem controls on finalized on-chain ETFs.

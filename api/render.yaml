@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: laired-api
+    runtime: docker
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "3001"
+      - key: SOLANA_CLUSTER
+        value: devnet
+      - key: SOLANA_RPC_URL
+        value: https://api.devnet.solana.com
+      - key: LAIRED_PROGRAM_ID
+        value: 2Njr9R9SPE3EJrVMUD8RDy23Gm3P6LBFyoCxUWRmwRSg
+      - key: CACHE_TTL_MS
+        value: "12000"
+      - key: CORS_ORIGIN
+        value: "*"

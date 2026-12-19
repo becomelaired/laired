@@ -25,7 +25,7 @@ echo "============================================================"
 
 # 1. Rust unit tests
 echo ""
-echo "[1/5] Running Rust unit tests (cargo test)..."
+echo "[1/6] Running Rust unit tests (cargo test)..."
 if (cd "${ROOT_DIR}" && cargo test); then
   record_pass "Rust unit tests (cargo test)"
 else
@@ -35,7 +35,7 @@ fi
 
 # 2. SBF binary check + SHA-256 hash
 echo ""
-echo "[2/5] Verifying SBF binary (target/deploy/laired.so)..."
+echo "[2/6] Verifying SBF binary (target/deploy/laired.so)..."
 if [[ -f "${SO_PATH}" ]]; then
   SO_SHA256="$(sha256sum "${SO_PATH}" | awk '{print $1}')"
   SO_SIZE="$(stat -c%s "${SO_PATH}" 2>/dev/null || stat -f%z "${SO_PATH}")"
@@ -49,9 +49,9 @@ else
   exit 1
 fi
 
-# 3. TypeScript SDK typecheck & build (before SBF tests which import sdk/dist)
+# 3. TypeScript SDK typecheck & build (before SBF & API tests which import sdk/dist)
 echo ""
-echo "[3/5] Building & typechecking @laired/sdk..."
+echo "[3/6] Building & typechecking @laired/sdk..."
 if (cd "${ROOT_DIR}/sdk" && npm run typecheck && npm run build); then
   record_pass "@laired/sdk (npm run typecheck && npm run build)"
 else
@@ -61,17 +61,27 @@ fi
 
 # 4. Real SBF integration tests on solana-test-validator
 echo ""
-echo "[4/5] Running real SBF integration tests (./scripts/run-sbf-tests.sh)..."
+echo "[4/6] Running real SBF integration tests (./scripts/run-sbf-tests.sh)..."
 if (cd "${ROOT_DIR}" && ./scripts/run-sbf-tests.sh); then
-  record_pass "Real SBF integration tests (e2e + security + events)"
+  record_pass "Real SBF integration tests (e2e + security + events + token2022)"
 else
   record_fail "Real SBF integration tests (./scripts/run-sbf-tests.sh)"
   exit 1
 fi
 
-# 5. Lean 4 formal proofs + zero sorry/admit/axiom audit
+# 5. TypeScript API typecheck, build & tests
 echo ""
-echo "[5/5] Building Lean 4 formal proofs & auditing for sorry/admit/axiom..."
+echo "[5/6] Typechecking, building & testing @laired/api..."
+if (cd "${ROOT_DIR}/api" && npm run typecheck && npm run build && npm test); then
+  record_pass "@laired/api (typecheck + build + unit & live Devnet tests)"
+else
+  record_fail "@laired/api (typecheck + build + tests)"
+  exit 1
+fi
+
+# 6. Lean 4 formal proofs + zero sorry/admit/axiom audit
+echo ""
+echo "[6/6] Building Lean 4 formal proofs & auditing for sorry/admit/axiom..."
 if (cd "${ROOT_DIR}/proofs" && lake build); then
   if grep -rnE '\bsorry\b|\badmit\b|\baxiom\b' "${ROOT_DIR}/proofs/Laired.lean" "${ROOT_DIR}/proofs/Laired/"; then
     echo "ERROR: Found forbidden sorry, admit, or custom axiom in Lean 4 proofs!" >&2

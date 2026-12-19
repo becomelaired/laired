@@ -31,16 +31,25 @@ jobs:
             exit 1
           fi
 
-  sdk-typecheck:
+  sdk-and-api:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install and build SDK
+      - name: Install and build @laired/sdk
         working-directory: sdk
         run: |
           npm install
           npm run typecheck
           npm run build
+      - name: Install, typecheck, build, and test @laired/api
+        working-directory: api
+        env:
+          LAIRED_SKIP_LIVE_DEVNET: "1"
+        run: |
+          npm install
+          npm run typecheck
+          npm run build
+          npm test

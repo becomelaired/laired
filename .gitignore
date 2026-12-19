@@ -9,10 +9,12 @@ target/
 # Lean 4 build cache
 proofs/.lake/
 
-# Node / TypeScript SDK
+# Node / TypeScript SDK & API
 node_modules/
 sdk/node_modules/
 sdk/dist/
+api/node_modules/
+api/dist/
 
 # OS / Editor
 .DS_Store

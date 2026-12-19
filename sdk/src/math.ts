@@ -6,7 +6,6 @@ import {
 } from "./pda";
 
 const U64_MAX = 0xffff_ffff_ffff_ffffn;
-const SHARE_SCALE = 10n ** BigInt(ETF_SHARE_DECIMALS);
 
 export interface ComponentSpec {
   mint: PublicKey;
@@ -19,6 +18,7 @@ export interface ComponentQuote {
   mint: PublicKey;
   vault: PublicKey;
   rawAmount: bigint;
+  uiAmount: string;
   decimals: number;
 }
 
@@ -26,12 +26,57 @@ export interface MintQuote {
   totalShares: bigint;
   userShares: bigint;
   feeShares: bigint;
+  mintFeeBps: number;
   requiredDeposits: ComponentQuote[];
 }
 
 export interface RedeemQuote {
   sharesBurned: bigint;
   returnedComponents: ComponentQuote[];
+}
+
+/** Converts a raw base-unit token amount to a trimmed UI decimal string for any decimal precision. */
+export function rawToUiAmount(rawAmount: bigint, decimals: number): string {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
+    throw new RangeError(`Invalid decimals: ${decimals}`);
+  }
+  if (rawAmount < 0n) {
+    throw new RangeError("rawAmount must be >= 0");
+  }
+  if (decimals === 0) {
+    return rawAmount.toString();
+  }
+  const scale = 10n ** BigInt(decimals);
+  const whole = rawAmount / scale;
+  const frac = (rawAmount % scale)
+    .toString()
+    .padStart(decimals, "0")
+    .replace(/0+$/, "");
+  return frac.length > 0 ? `${whole}.${frac}` : whole.toString();
+}
+
+/** Converts a UI decimal string/number to raw base units for any decimal precision. */
+export function uiToRawAmount(
+  uiAmount: string | number,
+  decimals: number
+): bigint {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
+    throw new RangeError(`Invalid decimals: ${decimals}`);
+  }
+  const str = String(uiAmount).trim();
+  if (!/^\d+(\.\d+)?$/.test(str)) {
+    throw new RangeError(`Invalid UI amount: ${str}`);
+  }
+  const [whole, frac = ""] = str.split(".");
+  if (frac.length > decimals) {
+    throw new RangeError(`At most ${decimals} decimal places supported`);
+  }
+  if (decimals === 0) {
+    return BigInt(whole);
+  }
+  const scale = 10n ** BigInt(decimals);
+  const paddedFrac = frac.padEnd(decimals, "0");
+  return BigInt(whole) * scale + BigInt(paddedFrac);
 }
 
 /** Exact raw component amount: shares * unitsPerShare (checked u64, zero rounding). */
@@ -79,16 +124,21 @@ export function quoteMint(
   components: ComponentSpec[]
 ): MintQuote {
   const { userShares, feeShares } = computeMintSplit(shares, mintFeeBps);
-  const requiredDeposits = components.map((c) => ({
-    mint: c.mint,
-    vault: c.vault,
-    rawAmount: computeComponentAmount(shares, c.unitsPerShare),
-    decimals: c.decimals,
-  }));
+  const requiredDeposits = components.map((c) => {
+    const rawAmount = computeComponentAmount(shares, c.unitsPerShare);
+    return {
+      mint: c.mint,
+      vault: c.vault,
+      rawAmount,
+      uiAmount: rawToUiAmount(rawAmount, c.decimals),
+      decimals: c.decimals,
+    };
+  });
   return {
     totalShares: shares,
     userShares,
     feeShares,
+    mintFeeBps,
     requiredDeposits,
   };
 }
@@ -98,12 +148,16 @@ export function quoteRedeem(
   shares: bigint,
   components: ComponentSpec[]
 ): RedeemQuote {
-  const returnedComponents = components.map((c) => ({
-    mint: c.mint,
-    vault: c.vault,
-    rawAmount: computeComponentAmount(shares, c.unitsPerShare),
-    decimals: c.decimals,
-  }));
+  const returnedComponents = components.map((c) => {
+    const rawAmount = computeComponentAmount(shares, c.unitsPerShare);
+    return {
+      mint: c.mint,
+      vault: c.vault,
+      rawAmount,
+      uiAmount: rawToUiAmount(rawAmount, c.decimals),
+      decimals: c.decimals,
+    };
+  });
   return {
     sharesBurned: shares,
     returnedComponents,
@@ -127,24 +181,10 @@ export function verifyBasketBacking(
 
 /** Converts whole UI shares (e.g. "1.5") to raw 6-decimal base units. */
 export function uiSharesToRaw(uiAmount: string | number): bigint {
-  const str = String(uiAmount).trim();
-  if (!/^\d+(\.\d+)?$/.test(str)) {
-    throw new RangeError(`Invalid UI share amount: ${str}`);
-  }
-  const [whole, frac = ""] = str.split(".");
-  if (frac.length > ETF_SHARE_DECIMALS) {
-    throw new RangeError(`At most ${ETF_SHARE_DECIMALS} decimal places supported`);
-  }
-  const paddedFrac = frac.padEnd(ETF_SHARE_DECIMALS, "0");
-  return BigInt(whole) * SHARE_SCALE + BigInt(paddedFrac);
+  return uiToRawAmount(uiAmount, ETF_SHARE_DECIMALS);
 }
 
 /** Converts raw 6-decimal share units to a UI decimal string. */
 export function rawSharesToUi(rawShares: bigint): string {
-  const whole = rawShares / SHARE_SCALE;
-  const frac = (rawShares % SHARE_SCALE)
-    .toString()
-    .padStart(ETF_SHARE_DECIMALS, "0")
-    .replace(/0+$/, "");
-  return frac.length > 0 ? `${whole}.${frac}` : whole.toString();
+  return rawToUiAmount(rawShares, ETF_SHARE_DECIMALS);
 }

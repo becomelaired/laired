@@ -463,8 +463,13 @@ export function MintRedeemView({
                         <td className="px-3 py-3.5 text-right font-mono-tabular text-[#9A9AA6]">
                           {qComp ? qComp.rawAmount.toLocaleString() : "—"}
                         </td>
-                        <td className="py-3.5 pl-3 text-right font-mono-tabular text-emerald-400">
-                          {formatUiWithCommas(c.vaultBalanceUi)}
+                        <td className="py-3.5 pl-3 text-right font-mono-tabular">
+                          <div className="text-emerald-400">
+                            {formatUiWithCommas(c.vaultBalanceUi)}
+                          </div>
+                          <div className="text-[10px] text-[#7A7A86]">
+                            {c.vaultBalanceRaw.toLocaleString()} raw
+                          </div>
                         </td>
                       </tr>
                     );

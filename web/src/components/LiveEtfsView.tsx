@@ -16,6 +16,7 @@ import { solscanDevnetAccount } from "../lib/constants";
 import {
   formatBpsPercent,
   formatUiWithCommas,
+  rawToUiAmount,
   shortenAddress,
 } from "../lib/math";
 
@@ -132,6 +133,9 @@ function BasketAuditCard({
               {formatUiWithCommas(basket.totalSharesUi)}{" "}
               <span className="text-xs font-normal text-[#9A9AA6]">{basket.symbol}</span>
             </div>
+            <div className="font-mono-tabular text-[10px] text-[#7A7A86]">
+              {basket.totalSharesRaw.toLocaleString()} raw
+            </div>
           </div>
 
           <div className="text-right">
@@ -178,7 +182,7 @@ function BasketAuditCard({
             <tr className="border-b border-[#1A1A20] bg-[#070709] text-[10px] font-semibold uppercase tracking-wider text-[#9A9AA6]">
               <th className="px-6 py-2.5">Component Mint</th>
               <th className="px-4 py-2.5">Standard</th>
-              <th className="px-4 py-2.5 text-right">Units / Share (raw)</th>
+              <th className="px-4 py-2.5 text-right">Weight / Raw Share</th>
               <th className="px-4 py-2.5 text-right">Vault Balance (On-Chain)</th>
               <th className="px-4 py-2.5 text-right">Required 1:1 Backing</th>
               <th className="px-4 py-2.5 text-center">PoR Audit</th>
@@ -214,14 +218,29 @@ function BasketAuditCard({
                     {comp.standard}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-right font-mono-tabular text-[#D0D0DA]">
-                  {comp.unitsPerShare.toLocaleString()}
+                <td className="px-4 py-3 text-right font-mono-tabular">
+                  <div className="text-[#D0D0DA]">
+                    {formatUiWithCommas(rawToUiAmount(comp.unitsPerShare, comp.decimals))}
+                  </div>
+                  <div className="text-[10px] text-[#7A7A86]">
+                    {comp.unitsPerShare.toLocaleString()} raw
+                  </div>
                 </td>
-                <td className="px-4 py-3 text-right font-mono-tabular font-medium text-white">
-                  {formatUiWithCommas(comp.vaultBalanceUi)}
+                <td className="px-4 py-3 text-right font-mono-tabular">
+                  <div className="font-medium text-white">
+                    {formatUiWithCommas(comp.vaultBalanceUi)}
+                  </div>
+                  <div className="text-[10px] text-[#7A7A86]">
+                    {comp.vaultBalanceRaw.toLocaleString()} raw
+                  </div>
                 </td>
-                <td className="px-4 py-3 text-right font-mono-tabular text-[#9A9AA6]">
-                  {formatUiWithCommas(comp.requiredBalanceUi)}
+                <td className="px-4 py-3 text-right font-mono-tabular">
+                  <div className="text-[#D0D0DA]">
+                    {formatUiWithCommas(comp.requiredBalanceUi)}
+                  </div>
+                  <div className="text-[10px] text-[#7A7A86]">
+                    {comp.requiredBalanceRaw.toLocaleString()} raw
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-center">
                   <span

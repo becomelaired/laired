@@ -128,3 +128,20 @@ node scripts/devnet-demo.mjs               # creates the next demo; etfId 1 alre
 ```
 
 `scripts/devnet-demo.mjs` signs only with `.keys/devnet-deployer.json`. `.keys/` and `target/` are gitignored, so no keypair is ever committed.
+
+## Live Proof-of-Reserve CLI (`laired-verify`)
+
+Run a zero-keypair, read-only 1:1 vault solvency audit directly against Solana Devnet:
+
+```bash
+# Human-readable terminal audit report
+node sdk/dist/cli.js --rpc https://api.devnet.solana.com
+
+# Or via npm script inside sdk/
+cd sdk && npm run verify:devnet
+
+# Machine-readable JSON output (ready for becomelaired.com api/ Proof-of-Reserve endpoints)
+node sdk/dist/cli.js --rpc https://api.devnet.solana.com --json
+```
+
+Exit code is `0` if and only if every finalized on-chain ETF is 100% 1:1 backed across all component custody vaults (`balance >= total_shares * units_per_share`), and `1` if any shortfall or RPC error is detected.

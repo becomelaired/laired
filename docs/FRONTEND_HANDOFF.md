@@ -198,3 +198,16 @@ const sub = subscribeEvents(
 - [ ] For mints, verify the user holds sufficient balance of **every** component token in `quote.requiredDeposits` before sending the transaction.
 - [ ] Use `buildMintTransaction`, `buildRedeemTransaction`, and `buildCreateEtfTransactions` so missing ATAs are created idempotently in the same transaction.
 - [ ] For multi-transaction ETF creation (e.g. 5–8 components), display step-by-step signing progress (`Transaction 1 of N`).
+
+### Proof-of-Reserve CLI & JSON Endpoint
+You can verify live 1:1 vault backing for every on-chain ETF from CI, cron, or `api/` with zero keypairs:
+
+```bash
+# Terminal report
+node sdk/dist/cli.js --rpc https://api.devnet.solana.com
+
+# JSON payload for api/ Proof-of-Reserve endpoint
+node sdk/dist/cli.js --rpc https://api.devnet.solana.com --json
+```
+
+Or use `LairedClient.readOnly` from `@laired/sdk` directly in Node/TypeScript services.

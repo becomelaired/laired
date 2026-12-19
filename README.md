@@ -17,6 +17,18 @@ The protocol math is machine-checked in Lean 4, exercised by seeded randomized R
 
 All addresses, transactions, and read-only inspection snippets: [docs/DEVNET_DEPLOYMENT.md](docs/DEVNET_DEPLOYMENT.md).
 
+## Live Proof-of-Reserve CLI (`laired-verify`)
+
+Audit every live on-chain ETF's 1:1 custody vault backing directly from Solana RPC with zero keypairs:
+
+```bash
+cd sdk && npm run build && npm run verify:devnet
+# Or machine-readable JSON for APIs/dashboards:
+node sdk/dist/cli.js --rpc https://api.devnet.solana.com --json
+```
+
+Returns exit code `0` iff all finalized on-chain ETFs are 100% 1:1 backed across every custody vault, and `1` on any shortfall.
+
 ## Core Guarantees
 
 1. **Exact 1:1 backing.** Every share unit is backed by \`units_per_share_i\` raw units of each component in program-derived custody vaults.
@@ -63,6 +75,7 @@ The fuzz suite (\`programs/laired/src/fuzz.rs\`, compiled only under \`#[cfg(tes
 cargo test                       # Rust unit + property/fuzz tests
 cd proofs && lake build          # Lean 4 proofs
 cd sdk && npm install && npm run typecheck && npm run build
+node sdk/dist/cli.js --rpc https://api.devnet.solana.com   # live Devnet Proof-of-Reserve audit
 ./scripts/run-sbf-tests.sh       # SBF integration tests
 cargo build-sbf --arch v3        # build the SBF binary
 \`\`\`
